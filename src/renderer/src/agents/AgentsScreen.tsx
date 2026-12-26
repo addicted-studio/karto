@@ -3,7 +3,7 @@ import { navigate } from '../shell/navigate'
 import { useEffect, useState } from 'react'
 import { zoneFoldersLabel, ZONE_MODE_LABEL } from '../../../shared/helpers'
 import { CLIENT_BRAND, FinishConnecting, isLinked, useAgents } from './connect'
-import { KartoLimits, RulesEditor } from './RulesPanel'
+import { RulesEditor } from './RulesPanel'
 import { isManualClient, type AgentClientCard, type AgentClientKind, type ClientState } from '../../../shared/agents'
 import type { AgentsSnapshot } from '../../../shared/ipc'
 import type { RelayStatus } from '../../../shared/relay'
@@ -56,7 +56,6 @@ export function AgentsScreen() {
           <h2>Your rules</h2>
           <p className="muted">Every connected app gets them</p>
           <RulesEditor rules={snapshot.rules} onSaved={() => void refresh()} />
-          <KartoLimits />
         </section>
       ) : null}
       <section className="panel agent-profiles" data-testid="agent-profiles">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RULES_FILE, STARTER_RULES } from '../../../shared/agent-rules'
+import { RULES_FILE, STARTER_RULES, withAbout } from '../../../shared/agent-rules'
 import { navigate } from '../shell/navigate'
 
 /** The defaults Karto itself keeps to on every call, whatever the rules say. */
@@ -18,11 +18,13 @@ export function KartoLimits() {
 }
 
 /**
- * The user's rules for agents: a draft to edit and save the first time, then a look at the note and a way into it.
- * The rules are an ordinary note, AGENTS.md, so there is one place to change them.
+ * The user's rules for agents. The first time they are ready to use: what they make an agent do in a few lines, a place
+ * to say who you are, and the full text folded for those who want it. Later, a look at the note and a way into it:
+ * the rules are an ordinary note, AGENTS.md, so there is one place to change them.
  */
 export function RulesEditor(props: { rules: string | null; onSaved: () => void }) {
   const [draft, setDraft] = useState(STARTER_RULES)
+  const [about, setAbout] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   if (props.rules !== null) {
@@ -32,6 +34,7 @@ export function RulesEditor(props: { rules: string | null; onSaved: () => void }
         <div className="button-row">
           <button type="button" className="button-secondary" data-testid="rules-open" onClick={() => navigate({ kind: 'note', relativePath: RULES_FILE })}>Edit rules</button>
         </div>
+        <KartoLimits />
       </div>
     )
   }
@@ -40,7 +43,7 @@ export function RulesEditor(props: { rules: string | null; onSaved: () => void }
     setBusy(true)
     setProblem(null)
     try {
-      const result = await window.flow.createAgentRules(draft)
+      const result = await window.flow.createAgentRules(withAbout(draft, about))
       if (result.ok) props.onSaved()
       else setProblem(result.message)
     } finally {
@@ -49,10 +52,25 @@ export function RulesEditor(props: { rules: string | null; onSaved: () => void }
   }
   return (
     <div data-testid="rules-draft">
-      <textarea className="text-input text-area rules-text" data-testid="rules-text" aria-label="Rules for agents" rows={10} value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <p className="rules-lead">With these rules your agents</p>
+      <ul className="rules-does">
+        <li>Keep each project in one place: the goal, decisions, notes and tasks</li>
+        <li>Turn your plans into clear tasks and move them across the board</li>
+        <li>Save what matters from a chat, and tell you where it is</li>
+        <li>Ask you when something is unclear</li>
+      </ul>
+      <label className="rules-about">
+        <span>About you</span>
+        <textarea className="text-input text-area" data-testid="rules-about" rows={2} value={about} placeholder="What you do and what you are busy with now" onChange={(event) => setAbout(event.target.value)} />
+      </label>
+      <details className="rules-full" data-testid="rules-full">
+        <summary>Read and edit the rules</summary>
+        <textarea className="text-input text-area rules-text" data-testid="rules-text" aria-label="Rules for agents" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <KartoLimits />
+      </details>
       {problem ? <p className="banner" role="alert">{problem}</p> : null}
       <div className="button-row rules-save">
-        <button type="button" className="button-primary" data-testid="rules-save" disabled={busy || draft.trim().length === 0} onClick={() => void save()}>Save rules</button>
+        <button type="button" className="button-primary" data-testid="rules-save" disabled={busy || draft.trim().length === 0} onClick={() => void save()}>Use these rules</button>
         <span className="field-hint">Saved as {RULES_FILE} in your folder</span>
       </div>
     </div>

@@ -334,6 +334,56 @@ describe('Karto MCP server through the stdio bridge', () => {
     expect(plain.error).toBe(true)
   })
 
+  it('lets the first profile, given the whole folder, start projects and keep the board, with nothing assigned to it by hand', async () => {
+    const s = await setup({ folders: ['.'], mode: 'propose_and_log', meetings: false })
+    const options = { vaultRoot: s.vault, supportDirectory: s.support }
+    const client = await connect(s)
+    // Projects the user makes later are seen too.
+    const later = createProject(options, { name: 'Later' }).createdProjectId!
+    expect((await call(client, 'project_list')).json?.projects.map((item: { name: string }) => item.name)).toContain('Later')
+    expect((await call(client, 'task_list')).json?.tasks.some((item: { id: string }) => item.id === TASK_ID)).toBe(true)
+
+    const made = await call(client, 'project_create', { name: 'Photo book', overview: 'Goal: a printed book by spring' })
+    expect(made.json).toMatchObject({ folder: 'Projects/Photo book', overview: 'Projects/Photo book/Photo book.md' })
+    expect(readFileSync(join(s.vault, 'Projects/Photo book/Photo book.md'), 'utf8')).toBe('# Photo book\n\nGoal: a printed book by spring\n')
+    expect((await call(client, 'project_create', { name: 'photo book', overview: 'x' })).text).toContain('already here')
+    // A name too short to find its folder by still gets it.
+    const short = await call(client, 'project_create', { name: 'QA', overview: 'Goal: fewer bugs' })
+    expect(loadWorkspace(options).projects.find((item) => item.id === short.json?.project_id)?.folders).toEqual(['Projects/QA'])
+
+    const project_id = made.json!.project_id as string
+    const task = await call(client, 'task_create', { title: 'Choose forty photos', description: 'Done when the folder has forty', project_id, due_date: '2027-02-01' })
+    expect(loadWorkspace(options).tasks.find((item) => item.id === task.json?.task_id)).toMatchObject({ projectId: project_id, status: 'backlog', assigneeId: null, inbox: false, dueDate: '2027-02-01' })
+    expect((await call(client, 'task_create', { title: 'choose forty photos', project_id })).text).toContain('already there')
+    const step = await call(client, 'task_create', { title: 'Sort 2025', parent_id: task.json!.task_id, for: 'me' })
+    expect(loadWorkspace(options).tasks.find((item) => item.id === step.json?.task_id)).toMatchObject({ projectId: project_id, parentId: task.json!.task_id, assigneeId: s.helperId })
+    const context = await call(client, 'project_context', { project_id })
+    expect(context.json).toMatchObject({ overview: 'Projects/Photo book/Photo book.md' })
+    expect(context.json?.tasks).toHaveLength(2)
+
+    // The user's own task moves when they say so; done stays theirs.
+    const got = await call(client, 'task_get', { task_id: task.json!.task_id })
+    expect(got.json?.mine).toBe(false)
+    expect((await call(client, 'task_update_status', { task_id: got.json!.id, status: 'done', expected_revision: got.json!.revision })).error).toBe(true)
+    expect((await call(client, 'task_update_status', { task_id: got.json!.id, status: 'in_progress', expected_revision: got.json!.revision })).error).toBe(false)
+
+    setProjectRight(s.support, s.vaultId, later, 'read')
+    expect((await call(client, 'task_create', { title: 'No', project_id: later })).text).toContain('only read')
+    setProjectRight(s.support, s.vaultId, later, 'suggest')
+    expect((await call(client, 'task_create', { title: 'No', project_id: later })).text).toContain('asks the user first')
+  })
+
+  it('keeps a profile limited to some folders from starting projects or adding tasks elsewhere', async () => {
+    const s = await setup({ folders: ['Notes'], mode: 'propose', meetings: false })
+    const other = createProject({ vaultRoot: s.vault, supportDirectory: s.support }, { name: 'Private' }).createdProjectId!
+    const client = await connect(s)
+    expect((await call(client, 'project_create', { name: 'New', overview: 'x' })).error).toBe(true)
+    expect((await call(client, 'task_create', { title: 'Loose' })).text).toContain('Give project_id')
+    expect((await call(client, 'task_create', { title: 'Loose', project_id: other })).error).toBe(true)
+    expect((await call(client, 'task_create', { title: 'Loose', parent_id: TASK_ID })).error).toBe(true)
+    expect((await call(client, 'task_create', { title: 'Fine', project_id: s.projectId })).error).toBe(false)
+  })
+
   it('hands the pocket to every connection, outside its zone, but keeps .kartoignore and refuses folders and binary files', async () => {
     const s = await setup({ folders: ['Notes'], mode: 'read', meetings: false })
     const outside = join(s.support, 'outside')

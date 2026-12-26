@@ -3004,7 +3004,19 @@ span.base-link:hover { text-decoration: underline; }
 .agent-phrase > span { flex: 1; user-select: text; }
 .agent-phrase .button-secondary { flex: none; }
 .panel .agent-finish .field-hint { margin-top: 6px; color: inherit; }
-.rules-text { min-height: 210px; line-height: 1.5; }
+.rules-text { min-height: 300px; margin-top: 10px; line-height: 1.5; }
+.rules-lead { margin: 0; }
+.rules-does { margin: 6px 0 14px; padding-left: 18px; list-style: disc; }
+.rules-does li { margin: 4px 0; }
+.rules-about { display: block; }
+.rules-about > span { display: block; margin-bottom: 6px; font-weight: 600; }
+.rules-about textarea { min-height: 62px; }
+.rules-full { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.rules-full > summary { cursor: pointer; }
+.setup-say { margin: 0; }
+.setup-body > .agent-phrase { border: 1px solid var(--border); }
+.rules-limits ul { list-style: disc; }
+.rules-full .rules-text { color: var(--text); }
 .rules-save { align-items: center; margin-top: 10px; }
 .panel .rules-save .field-hint { margin: 0; }
 .rules-preview { max-height: 220px; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--well); font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

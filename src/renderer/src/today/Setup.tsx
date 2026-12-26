@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { SetupStep } from '../../../domain/onboarding'
-import { ConnectApps, useAgents } from '../agents/connect'
-import { KartoLimits, RulesEditor } from '../agents/RulesPanel'
+import { ConnectApps, PhraseToSend, START_PHRASE, useAgents } from '../agents/connect'
+import { RulesEditor } from '../agents/RulesPanel'
 
 /**
  * Getting started, on Home: each step is done right here. The first one not done is open; a click on a title
@@ -56,15 +56,18 @@ export function SetupChecklist(props: {
     ),
     agent: <ConnectApps agents={agents} onMore={props.onOpenAgents} />,
     rules: (
+      <RulesEditor rules={agents.snapshot?.rules ?? null} onSaved={() => {
+        void agents.refresh()
+        props.onRefreshHome()
+      }} />
+    ),
+    task: (
       <>
-        <RulesEditor rules={agents.snapshot?.rules ?? null} onSaved={() => {
-          void agents.refresh()
-          props.onRefreshHome()
-        }} />
-        <KartoLimits />
+        <p className="setup-say">Send this to your AI app</p>
+        <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
+        <button type="button" className="text-button" data-testid="setup-task" onClick={props.onOpenBoard}>Add a task myself</button>
       </>
     ),
-    task: <div className="setup-actions"><button type="button" className="button-primary" data-testid="setup-task" onClick={props.onOpenBoard}>Open Tasks</button></div>,
   }
   return (
     <section className="panel setup" data-testid="setup">

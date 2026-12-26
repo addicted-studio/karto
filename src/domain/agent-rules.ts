@@ -12,6 +12,8 @@ export { RULES_FILE }
 
 /** Rules up to this long go to a connected app whole; longer ones are read from the note. Clients cut long instructions. */
 export const RULES_INLINE_LIMIT = 900
+/** karto_ping answers with the rules themselves up to this length. */
+export const RULES_PING_LIMIT = 8000
 
 /** The user's rules without Karto's own block; null when there are none. */
 export function readRules(vaultRoot: string): string | null {
@@ -27,7 +29,7 @@ export function readRules(vaultRoot: string): string | null {
 
 /** Makes the note once. A file already there is the user's and is opened, never written over. */
 export function createRules(vaultRoot: string, text: string): { ok: boolean; message: string | null } {
-  // Sections left empty, like “About me”, say nothing to an agent.
+  // A section left empty at the end says nothing to an agent.
   const body = text.trim().replace(/\n+#{1,6} [^\n]*$/, '').trim()
   if (body.length === 0 || /^#{1,6} [^\n]*$/.test(body)) return { ok: false, message: 'Write at least one rule' }
   const file = join(vaultRoot, RULES_FILE)

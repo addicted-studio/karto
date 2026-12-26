@@ -8,14 +8,14 @@ import { trailStamp } from '../domain/trail'
 import { isCanvasPath } from '../domain/canvas-file'
 import { CANVAS_FORMAT, prepareAgentCanvas } from './canvas-check'
 import { ownerOf } from '../domain/project-files'
-import { readRules, RULES_FILE, RULES_INLINE_LIMIT } from '../domain/agent-rules'
+import { readRules, RULES_FILE, RULES_INLINE_LIMIT, RULES_PING_LIMIT } from '../domain/agent-rules'
 import { projectRight, projectRights } from '../storage/project-rights'
 import { acceptProposal } from '../agents/run-review'
 import { draftFromTexts, draftsFromUnifiedDiff } from '../domain/review-drafts'
 import { readFileRevision, sha256 } from '../domain/revision'
 import { ensureVault } from '../domain/flow-store'
 import { resolveVaultRelative } from '../domain/vault-tree'
-import { appendTaskTrail, loadWorkspace, setTaskStatus } from '../domain/workspace'
+import { appendTaskTrail, createProject, createTask, loadWorkspace, setTaskStatus, updateProject, type WorkspaceOptions } from '../domain/workspace'
 import { writeAtomic } from '../domain/write-service'
 import { normalizeRelative, readFlowIgnore, zoneGuard, type ZoneGuard } from '../domain/zones'
 import { absolutePathOf, findItem, isInsideVault, readPockets, type PocketItem } from '../domain/pocket'
@@ -31,7 +31,7 @@ import type { McpConnection } from '../shared/agents'
 import { CLIENT_LABEL } from '../shared/agents'
 import { seesWholeFolder, zoneFoldersLabel, type HelperRecord } from '../shared/helpers'
 import type { ProposalRecord, RunRecord } from '../shared/runs'
-import type { ProjectRecord, TaskStatus } from '../shared/tasks'
+import type { Priority, ProjectRecord, TaskStatus } from '../shared/tasks'
 import { isFinished } from '../shared/tasks'
 import { nowIso } from '../shared/tasks'
 import type { TaskSnapshot, WorkspaceSnapshot } from '../shared/workspace'
@@ -86,6 +86,13 @@ export function serverInstructions(context: ToolContext): string {
   ].join(' ')
 }
 
+/** A ping is the first call many agents make, so it brings the rules along; only very long ones are left to read. */
+function pingRules(context: ToolContext): { rules?: string } {
+  const rules = rulesFor(context)
+  if (rules === null) return {}
+  return { rules: rules.length <= RULES_PING_LIMIT ? `Follow these rules of the user in every answer (they are in ${RULES_FILE}):\n${rules}` : `The user’s rules are in ${RULES_FILE}. Read it with vault_read and follow it.` }
+}
+
 /** The user's rules, unless .kartoignore hides them. They are meant for every connected app, whatever its zone. */
 function rulesFor(context: ToolContext): string | null {
   return flowIgnored(context)(RULES_FILE) ? null : readRules(context.vaultRoot)
@@ -93,7 +100,7 @@ function rulesFor(context: ToolContext): string | null {
 
 /** Not every app shows a server's instructions to its model, so the tools an agent starts with point at the rules too. */
 export function toolDescription(tool: FlowTool, hasRules: boolean): string {
-  return hasRules && ['vault_search', 'propose_change', 'propose_note'].includes(tool.name)
+  return hasRules && ['vault_search', 'propose_change', 'propose_note', 'project_create', 'task_create'].includes(tool.name)
     ? `${tool.description} The user’s rules for agents are in ${RULES_FILE}: read it once with vault_read first.`
     : tool.description
 }
@@ -114,7 +121,7 @@ export function flowTools(): FlowTool[] {
         flow: FLOW_VERSION,
         helper: context.helper.name,
         client: CLIENT_LABEL[context.connection.client],
-        ...(rulesFor(context) === null ? {} : { rules: `The user’s rules are in ${RULES_FILE}. Read it with vault_read and follow it.` }),
+        ...pingRules(context),
         ...(context.helper.instructions.trim().length === 0 ? {} : { instructions: context.helper.instructions.trim() }),
         zone: { folders: seesWholeFolder(context.helper.zone.folders) ? ['the whole folder'] : context.helper.zone.folders, projects: zoneProjects(context).map((project) => project.name), mode: context.helper.zone.mode, meetings: context.helper.zone.meetings },
       }),
@@ -198,21 +205,44 @@ export function flowTools(): FlowTool[] {
       run: (context, args) => {
         const project = zoneProject(context, String(args.project_id))
         const workspace = workspaceOf(context)
-        const tasks = workspace.tasks.filter((task) => task.projectId === project.id && !isFinished(task.status)).map(taskSummary)
-        return ok({ id: project.id, name: project.name, journal: journalPath(project), tasks })
+        const tasks = workspace.tasks.filter((task) => task.projectId === project.id && !isFinished(task.status)).map((task) => taskSummary(context, task))
+        const overview = overviewPath(project)
+        return ok({ id: project.id, name: project.name, ...(existsSync(resolveVaultRelative(context.vaultRoot, overview)) ? { overview } : {}), journal: journalPath(project), tasks })
+      },
+    },
+    {
+      name: 'project_create',
+      title: 'Start a project',
+      description: 'Starts a project: its board, its folder Projects/<name>/ and its main note. Look at project_list first. overview is the main note’s text in Markdown, in the user’s language, without the title: the goal, where it stands, what is decided. Add the tasks with task_create.',
+      inputSchema: { name: z.string().min(1).max(80), overview: z.string().min(1).max(100_000) },
+      annotations: PROPOSE,
+      run: (context, args) => {
+        requireMode(context, 'propose')
+        // A profile limited to some folders or projects is not to widen its own reach.
+        if (!seesWholeFolder(context.helper.zone.folders)) throw new Refusal('This connection works only in the folders and projects the user gave it. Ask the user to start the project in Karto.')
+        const made = createProject(writing(context), { name: String(args.name) })
+        if (!made.ok || !made.createdProjectId) throw new Refusal(made.message ?? 'Karto could not start the project.')
+        const project = workspaceOf(context).projects.find((item) => item.id === made.createdProjectId)!
+        const path = overviewPath(project)
+        const checked = guardFor(context).check(path)
+        const absent = checked.ok && !existsSync(checked.absolute)
+        if (absent) propose(context, draftFromTexts({ path, before: '', after: `# ${project.name}\n\n${String(args.overview).trim()}\n`, kind: 'add', hash: sha256(Buffer.alloc(0)), revision: null, reason: reasonText(context, 'Start the project') }))
+        // Karto finds a project's folder by its name; a name too short for that gets the folder by hand.
+        if (ownerOf([project], path) !== project.id && existsSync(resolveVaultRelative(context.vaultRoot, dirname(path)))) updateProject(writing(context), { id: project.id, folders: [dirname(path)] })
+        return ok({ project_id: project.id, name: project.name, folder: dirname(path), ...(checked.ok ? { overview: path } : {}), ...(checked.ok && !absent ? { note: 'The main note was already there and is unchanged.' } : {}) })
       },
     },
     {
       name: 'task_list',
       title: 'List tasks',
-      description: 'Tasks this connection may see: those of its projects and those assigned to its helper.',
+      description: 'Tasks this connection may see: those of its projects and those assigned to its helper; every task for a connection that sees the whole folder. mine marks the ones assigned to this helper.',
       inputSchema: { project_id: z.string().optional(), status: z.enum(['backlog', 'in_progress', 'review', 'done']).optional() },
       annotations: READ,
       run: (context, args) => {
         const tasks = visibleTasks(context)
           .filter((task) => (typeof args.project_id === 'string' ? task.projectId === args.project_id : true))
           .filter((task) => (typeof args.status === 'string' ? task.status === args.status : true))
-        return ok({ tasks: tasks.map(taskSummary) })
+        return ok({ tasks: tasks.map((task) => taskSummary(context, task)) })
       },
     },
     {
@@ -223,23 +253,64 @@ export function flowTools(): FlowTool[] {
       annotations: READ,
       run: (context, args) => {
         const task = visibleTask(context, String(args.task_id))
-        return ok({ ...taskSummary(task), body: task.body, revision: task.revision.sha256 })
+        return ok({ ...taskSummary(context, task), body: task.body, revision: task.revision.sha256 })
+      },
+    },
+    {
+      name: 'task_create',
+      title: 'Add a task',
+      description: 'Adds a task to the board, in Backlog. One task is one result that can be checked; the title starts with a verb. for says who does it: user (default) or me, this agent. Give project_id whenever it belongs to a project, parent_id to make it a step of a bigger task, due_date only when the user named one. Look at task_list first, so as not to add it twice.',
+      inputSchema: {
+        title: z.string().min(1).max(200),
+        description: z.string().max(100_000).optional(),
+        project_id: z.string().min(1).optional(),
+        parent_id: z.string().min(1).optional(),
+        for: z.enum(['user', 'me']).optional(),
+        due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        priority: z.enum(['p0', 'p1', 'p2', 'p3']).optional(),
+        area: z.enum(['work', 'personal']).optional(),
+      },
+      annotations: PROPOSE,
+      run: (context, args) => {
+        requireMode(context, 'propose')
+        const parent = typeof args.parent_id === 'string' ? visibleTask(context, args.parent_id) : null
+        const projectId = typeof args.project_id === 'string' ? zoneProject(context, args.project_id).id : parent?.projectId ?? null
+        if (projectId === null && !seesWholeFolder(context.helper.zone.folders)) throw new Refusal('Give project_id: this connection works only in the projects the user gave it.')
+        refuseReadOnly(context, projectId)
+        if (rightIn(context, projectId) === 'suggest') throw new Refusal('This project asks the user first, so agents do not add tasks to it. Tell the user what you would add.')
+        const title = String(args.title).trim()
+        const same = visibleTasks(context).find((task) => !isFinished(task.status) && task.projectId === projectId && task.title.localeCompare(title, undefined, { sensitivity: 'base' }) === 0)
+        if (same) throw new Refusal(`That task is already there: ${same.id}.`)
+        const made = createTask(writing(context), {
+          title,
+          body: typeof args.description === 'string' ? args.description.trim() : '',
+          area: args.area === 'personal' ? 'personal' : parent?.area ?? 'work',
+          projectId,
+          parentId: parent?.id ?? null,
+          status: 'backlog',
+          priority: (args.priority as Priority | undefined) ?? 'p2',
+          dueDate: typeof args.due_date === 'string' ? args.due_date : null,
+          inbox: false,
+          assigneeId: args.for === 'me' ? context.helper.id : null,
+        })
+        if (!made.ok || !made.createdTaskId) throw new Refusal(made.message ?? 'Karto could not add the task.')
+        return ok({ task_id: made.createdTaskId, title, status: 'backlog', project_id: projectId })
       },
     },
     {
       name: 'task_update_status',
       title: 'Move one of my tasks',
-      description: 'Moves a task assigned to this helper to backlog, in_progress, or review. Done is left to the user. In a project where agents work on their own, any of its tasks can be moved, to done too. Fails if the task changed since expected_revision.',
+      description: 'Moves a task to backlog, in_progress, or review: one assigned to this helper, or, for a connection that sees the whole folder, one assigned to nobody when the user says it moved. Done is left to the user. In a project where agents work on their own, any of its tasks can be moved, to done too. Fails if the task changed since expected_revision.',
       inputSchema: { task_id: z.string().min(1), status: z.enum(['backlog', 'in_progress', 'review', 'done']), expected_revision: z.string().min(1) },
       annotations: { ...PROPOSE, idempotentHint: true },
       run: (context, args) => {
         requireMode(context, 'propose')
         const task = visibleTask(context, String(args.task_id))
-        if (task.assigneeId !== context.helper.id && !canFinish(context, task.projectId)) throw new Refusal('Only tasks assigned to this helper can be moved.')
+        if (!mayMove(context, task) && !canFinish(context, task.projectId)) throw new Refusal('This task is not this helper’s to move. The user can assign it in Karto.')
         refuseReadOnly(context, task.projectId)
         if (!AGENT_STATUSES.includes(args.status as TaskStatus) && !(args.status === 'done' && canFinish(context, task.projectId))) throw new Refusal('Done is the user’s decision.')
         if (task.revision.sha256 !== args.expected_revision) throw new Refusal('The task changed since you read it. Read it again with task_get.')
-        const moved = setTaskStatus({ vaultRoot: context.vaultRoot, supportDirectory: context.supportDirectory, now: clock(context)(), actor: `${CLIENT_LABEL[context.connection.client]} (${context.helper.name})` }, task.id, args.status as TaskStatus)
+        const moved = setTaskStatus(writing(context), task.id, args.status as TaskStatus)
         if (!moved.ok) throw new Refusal(moved.message)
         return ok({ task_id: task.id, status: args.status })
       },
@@ -524,8 +595,19 @@ function refuseReadOnly(context: ToolContext, projectId: string | null): void {
   if (rightIn(context, projectId) === 'read') throw new Refusal('Agents may only read in this project. The user can change that on the project’s page in Karto.')
 }
 
-/** The agent's projects: those it was given, and those the user lets every connected agent work in. */
+/** Its own tasks. A connection given the whole folder keeps the user's list too, so it also moves tasks nobody has. */
+function mayMove(context: ToolContext, task: TaskSnapshot): boolean {
+  return task.assigneeId === context.helper.id || (task.assigneeId === null && seesWholeFolder(context.helper.zone.folders))
+}
+
+/** How a change to tasks and projects is signed. */
+function writing(context: ToolContext): WorkspaceOptions {
+  return { vaultRoot: context.vaultRoot, supportDirectory: context.supportDirectory, now: clock(context)(), actor: `${CLIENT_LABEL[context.connection.client]} (${context.helper.name})` }
+}
+
+/** The agent's projects: all of them with the whole folder; otherwise those it was given, and those the user lets every connected agent work in. */
 function projectIdsOf(context: ToolContext): ReadonlySet<string> {
+  if (seesWholeFolder(context.helper.zone.folders)) return new Set(workspaceOf(context).projects.map((project) => project.id))
   const open = Object.entries(projectRights(context.supportDirectory, context.vaultId)).filter(([, right]) => right === 'notes' || right === 'own').map(([id]) => id)
   return new Set([...context.helper.projectIds, ...open])
 }
@@ -565,7 +647,9 @@ function zoneProject(context: ToolContext, id: string): ProjectRecord {
 
 function visibleTasks(context: ToolContext): TaskSnapshot[] {
   const ids = projectIdsOf(context)
-  return workspaceOf(context).tasks.filter((task) => task.assigneeId === context.helper.id || (task.projectId !== null && ids.has(task.projectId)))
+  const whole = seesWholeFolder(context.helper.zone.folders)
+  const hidden = flowIgnored(context)
+  return workspaceOf(context).tasks.filter((task) => task.assigneeId === context.helper.id || (whole ? !hidden(task.path) : task.projectId !== null && ids.has(task.projectId)))
 }
 
 function visibleTask(context: ToolContext, id: string): TaskSnapshot {
@@ -574,8 +658,8 @@ function visibleTask(context: ToolContext, id: string): TaskSnapshot {
   return task
 }
 
-function taskSummary(task: TaskSnapshot) {
-  return { id: task.id, title: task.title, status: task.status, project_id: task.projectId, parent_id: task.parentId, priority: task.priority, important: task.important, due_date: task.dueDate }
+function taskSummary(context: ToolContext, task: TaskSnapshot) {
+  return { id: task.id, mine: task.assigneeId === context.helper.id, title: task.title, status: task.status, project_id: task.projectId, parent_id: task.parentId, priority: task.priority, important: task.important, due_date: task.dueDate }
 }
 
 function boardColumnOf(row: BaseNote, property: string): string {
@@ -647,8 +731,16 @@ function readPocketFile(path: string, absolute: string) {
 
 /** Every project has a journal at Projects/<name>/Journal.md; the file appears with its first entry. */
 export function journalPath(project: Pick<ProjectRecord, 'name'>): string {
-  const folder = project.name.normalize('NFC').replace(/[/\\:*?"<>|\u0000-\u001f]/g, '-').replace(/^\.+/, '').trim() || 'Project'
-  return `Projects/${folder}/Journal.md`
+  return `Projects/${folderName(project)}/Journal.md`
+}
+
+/** A project's main note, named as the project: what it is for, where it stands, what is decided. */
+function overviewPath(project: Pick<ProjectRecord, 'name'>): string {
+  return `Projects/${folderName(project)}/${folderName(project)}.md`
+}
+
+function folderName(project: Pick<ProjectRecord, 'name'>): string {
+  return project.name.normalize('NFC').replace(/[/\\:*?"<>|\u0000-\u001f]/g, '-').replace(/^\.+/, '').trim() || 'Project'
 }
 
 /** The first lines of a journal, written with its first entry. */

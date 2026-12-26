@@ -19,6 +19,9 @@ const RELOAD: Partial<Record<AgentClientKind, string>> = {
 /** A call to karto_ping is what turns the card to Works. */
 export const TEST_PHRASE = 'Call karto_ping and tell me what you can do in my Karto'
 
+/** What makes the rules work for a new person: the agent asks, and the projects and tasks appear. */
+export const START_PHRASE = 'Read my rules in Karto and help me set it up'
+
 type Result = { ok: boolean; message: string | null }
 
 /** The first profile, without a form: Assistant, the whole folder and what is added to it later. */
@@ -95,9 +98,23 @@ export function isLinked(card: AgentClientCard): boolean {
   return card.state === 'connected' || card.state === 'verified'
 }
 
+/** One line to paste into an AI app, with its Copy button. */
+export function PhraseToSend(props: { phrase: string; testId: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <span className="agent-phrase">
+      <span data-testid={props.testId}>{props.phrase}</span>
+      <button type="button" className="button-secondary" data-testid={`${props.testId}-copy`} onClick={() => {
+        void navigator.clipboard.writeText(props.phrase)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      }}>{copied ? 'Copied' : 'Copy'}</button>
+    </span>
+  )
+}
+
 /** What is left to do in the app after Connect: load Karto, then ask one thing. It goes away when the app calls. */
 export function FinishConnecting(props: { card: AgentClientCard }) {
-  const [copied, setCopied] = useState(false)
   if (props.card.state !== 'connected' || isManualClient(props.card.kind)) return null
   return (
     <div className="agent-finish" data-testid="agent-finish">
@@ -105,14 +122,7 @@ export function FinishConnecting(props: { card: AgentClientCard }) {
         <li>{RELOAD[props.card.kind] ?? 'Start a new chat in the app'}</li>
         <li>
           Send it this
-          <span className="agent-phrase">
-            <span data-testid="agent-test-phrase">{TEST_PHRASE}</span>
-            <button type="button" className="button-secondary" data-testid="agent-copy-phrase" onClick={() => {
-              void navigator.clipboard.writeText(TEST_PHRASE)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            }}>{copied ? 'Copied' : 'Copy'}</button>
-          </span>
+          <PhraseToSend phrase={TEST_PHRASE} testId="agent-test-phrase" />
         </li>
       </ol>
       <p className="field-hint">This changes to Works when the app answers</p>
