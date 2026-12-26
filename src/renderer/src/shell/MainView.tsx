@@ -13,8 +13,8 @@ import { BoardScreen } from '../tasks/BoardScreen'
 import { InboxScreen, TaskDetail } from '../tasks/TaskDetail'
 import { ReviewScreen } from '../tasks/ReviewScreen'
 import { NoteScreen, type PageView } from '../editor/NoteScreen'
+import { SetupChecklist } from '../today/Setup'
 import type { SetupStep } from '../../../domain/onboarding'
-import type React from 'react'
 import { BaseScreen } from '../bases/BaseScreen'
 import { GraphScreen } from '../graph/GraphScreen'
 import { CanvasScreen } from '../canvas/CanvasScreen'
@@ -42,6 +42,7 @@ export function MainView(props: {
   tabId: string
   /** The page a note is in a project, when it is one. */
   pageFor: (relativePath: string) => PageView | null
+  onStart: () => void
   onChoose: () => void
   onConfirm: (action: VaultChoiceAction) => void
   onCancelChoice: () => void
@@ -116,7 +117,7 @@ export function MainView(props: {
       </StateScreen>
     )
   }
-  if (props.session.state === 'none') return <NoVault busy={props.busy} onChoose={props.onChoose} />
+  if (props.session.state === 'none') return <NoVault busy={props.busy} onStart={props.onStart} onChoose={props.onChoose} />
   if (props.session.state === 'missing') {
     return (
       <StateScreen
@@ -301,21 +302,25 @@ export function MainView(props: {
   )
 }
 
-function NoVault(props: { busy: boolean; onChoose: () => void }) {
+function NoVault(props: { busy: boolean; onStart: () => void; onChoose: () => void }) {
   return (
     <StateScreen
       title="Welcome to Karto"
-      body="Notes and tasks live in a folder on this Mac. Nothing is uploaded"
+      body="Your notes and tasks live in a folder on this Mac, and your AI apps work with them"
       testId="vault-none"
     >
-      <ol className="welcome-steps">
-        <li>Choose a folder</li>
-        <li>Connect an agent, or skip it</li>
-        <li>Make your first task</li>
-      </ol>
-      <button type="button" className="button-primary" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>
-        {props.busy ? 'Opening…' : 'Open folder'}
-      </button>
+      <ul className="choice-list welcome-choices">
+        <li>
+          <h2>Start fresh</h2>
+          <p>Karto makes a folder named Karto in your home folder</p>
+          <button type="button" className="button-primary" data-testid="start-folder" onClick={props.onStart} disabled={props.busy}>Create my folder</button>
+        </li>
+        <li>
+          <h2>I have notes</h2>
+          <p>Open an Obsidian vault or any folder of Markdown files. They stay where they are</p>
+          <button type="button" className="button-secondary" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>Open folder</button>
+        </li>
+      </ul>
     </StateScreen>
   )
 }
@@ -375,106 +380,11 @@ function HomeView(props: {
             onChoose={props.onChoose}
             onOpenBoard={() => props.onOpenBoard(ALL_BOARD_ID)}
             onOpenAgents={props.onOpenAgents}
-            onOpenMeetings={props.onOpenMeetings}
             onRefreshHome={props.onRefreshHome}
           />
         ) : null}
       />
     </div>
-  )
-}
-
-/** Three steps with a check each; every step has one button that takes the user to where it happens. */
-function SetupChecklist(props: {
-  steps: SetupStep[]
-  onHide: () => void
-  onChoose: () => void
-  onOpenBoard: () => void
-  onOpenAgents: () => void
-  onOpenMeetings: () => void
-  onRefreshHome: () => void
-}) {
-  const [note, setNote] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const done = props.steps.filter((step) => step.done).length
-  async function importNotion(): Promise<void> {
-    if (!window.flow) return
-    setBusy(true)
-    setNote(null)
-    const result = await window.flow.importNotionExport()
-    setBusy(false)
-    if (result.code === 'cancelled') return
-    if (!result.ok) {
-      setNote(result.message ?? 'The export could not be imported')
-      return
-    }
-    setNote(`${result.imported} ${result.imported === 1 ? 'file' : 'files'} now under Notion/${result.links > 0 ? `, ${result.links} ${result.links === 1 ? 'link' : 'links'} now point at them` : ''}${result.skipped > 0 ? `, ${result.skipped} skipped` : ''}`)
-    props.onRefreshHome()
-  }
-  async function importChatGpt(): Promise<void> {
-    if (!window.flow) return
-    setBusy(true)
-    setNote(null)
-    const result = await window.flow.importChatGptExport()
-    setBusy(false)
-    if (result.code === 'cancelled') return
-    if (!result.ok) {
-      setNote(result.message ?? 'The export could not be imported')
-      return
-    }
-    setNote(`${result.imported} ${result.imported === 1 ? 'note' : 'notes'} now under ChatGPT/${result.skipped > 0 ? `, ${result.skipped} already there` : ''}`)
-    props.onRefreshHome()
-  }
-  async function guide(): Promise<void> {
-    if (!window.flow) return
-    setBusy(true)
-    setNote(null)
-    const result = await window.flow.writeAgentGuide()
-    setBusy(false)
-    if (!result.ok) {
-      setNote(result.message ?? 'The guide could not be written')
-      return
-    }
-    setNote(`“${result.relativePath}” is in your folder. Drag it into a chat with any agent so it learns how to work here`)
-    props.onRefreshHome()
-  }
-  const actions: Record<SetupStep['id'], React.ReactNode> = {
-    notes: (
-      <>
-        <button type="button" className="button-secondary" data-testid="setup-obsidian" onClick={props.onChoose}>Open another folder</button>
-        <button type="button" className="button-secondary" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export…</button>
-        <button type="button" className="button-secondary" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export…</button>
-      </>
-    ),
-    agent: (
-      <>
-        <button type="button" className="button-secondary" data-testid="setup-agents" onClick={props.onOpenAgents}>Open Agents</button>
-        <button type="button" className="button-secondary" data-testid="setup-guide" disabled={busy} onClick={() => void guide()}>Guide for agents</button>
-      </>
-    ),
-    task: <button type="button" className="button-secondary" data-testid="setup-task" onClick={props.onOpenBoard}>Open Tasks</button>,
-  }
-  return (
-    <section className="panel setup" data-testid="setup">
-      <div className="setup-head">
-        <h2>Getting started <span className="muted">{done} of {props.steps.length}</span></h2>
-        <button type="button" className="text-button" data-testid="setup-hide" onClick={props.onHide}>Hide</button>
-      </div>
-      <div className="setup-bar" aria-hidden="true"><span style={{ width: `${(done / props.steps.length) * 100}%` }} /></div>
-      <ol className="setup-steps">
-        {props.steps.map((step) => (
-          <li key={step.id} className="setup-step" data-testid="setup-step" data-step={step.id} data-done={step.done ? 'true' : 'false'}>
-            <span className="setup-emoji" aria-hidden="true">{step.emoji}</span>
-            <div className="setup-text">
-              <p className="setup-title">{step.done ? <span className="setup-check" aria-label="Done">✓</span> : null}{step.title}</p>
-              {!step.done ? <p className="setup-hint">{step.hint}</p> : null}
-            </div>
-            {!step.done || step.id === 'notes' ? <div className="setup-actions">{actions[step.id]}</div> : null}
-          </li>
-        ))}
-      </ol>
-      {note ? <p className="setup-note" data-testid="setup-note">{note}</p> : null}
-    </section>
   )
 }
 
@@ -921,7 +831,6 @@ function VaultChoice(props: {
   return (
     <div className="state-screen" data-testid="vault-choice">
       <h1>{props.prompt.summary}</h1>
-      <p>{props.prompt.detail}</p>
       <ul className="choice-list">
         {props.prompt.actions.map((action) => (
           <li key={action.id}>

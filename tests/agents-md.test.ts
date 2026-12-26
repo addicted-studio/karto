@@ -26,7 +26,7 @@ describe('the managed AGENTS.md block', () => {
     expect(block).toContain('- Folders: `Notes/`, `Clients/Acme/`')
     expect(block).toContain('- Projects: Acme')
     expect(block).not.toContain('Old')
-    expect(block).toContain('append to project journals')
+    expect(block).toContain('log to journals')
     expect(block).toContain('- Acme: `Projects/Acme/Journal.md`')
     expect(block).toContain('`project_meetings`')
     const readOnly = renderFlowBlock({ helper: { ...helper, zone: { folders: [], mode: 'read', meetings: false } }, projects, journals: {} })

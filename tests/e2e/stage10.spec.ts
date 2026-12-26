@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     await page.locator('[data-testid="helper-project"][data-project="Acme Inc."]').check()
     await capture(app, page, 'role-template-1280x800.png')
     await page.getByTestId('helper-submit').click()
-    await page.getByTestId('helper-zone-summary').filter({ hasText: 'Notes · read, suggest, and log' }).waitFor()
+    await page.getByTestId('helper-zone-summary').filter({ hasText: 'Notes · read, change notes, and log to journals' }).waitFor()
 
     // The AGENTS.md block: shown first, written on Write, the user's text and CLAUDE.md kept.
     await page.getByTestId('agents-md-preview-button').click()

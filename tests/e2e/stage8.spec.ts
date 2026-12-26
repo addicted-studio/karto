@@ -60,12 +60,12 @@ async function main(): Promise<void> {
     await page.getByTestId('helper-zone-folders').fill('Notes')
     await page.getByTestId('helper-zone-mode').selectOption('propose')
     await page.getByTestId('helper-submit').click()
-    await page.getByTestId('helper-zone-summary').filter({ hasText: 'Notes · read and suggest changes' }).waitFor()
+    await page.getByTestId('helper-zone-summary').filter({ hasText: 'Notes · read and change notes' }).waitFor()
 
     await page.getByTestId('nav-agents').click()
     const desktop = page.locator('[data-testid="agent-card"][data-client="claude-desktop"]')
     if (existsSync('/Applications/Claude.app')) {
-      await desktop.locator('[data-testid="agent-state"]').filter({ hasText: 'Found' }).waitFor()
+      await desktop.locator('[data-testid="agent-state"]').filter({ hasText: 'On this Mac' }).waitFor()
     }
     await desktop.getByTestId('agent-more').locator('summary').click()
     await desktop.getByTestId('agent-show-line').click()
@@ -83,7 +83,7 @@ async function main(): Promise<void> {
     await client.connect(new StdioClientTransport({ command: entry.command, args: entry.args }))
     const ping = await client.callTool({ name: 'karto_ping', arguments: {} }) as { content: Array<{ text: string }> }
     if (!ping.content[0]?.text.includes('"helper": "Ledger"')) throw new Error(`karto_ping answered ${ping.content[0]?.text}`)
-    await desktop.locator('[data-testid="agent-state"]').filter({ hasText: 'Verified' }).waitFor({ timeout: 15_000 })
+    await desktop.locator('[data-testid="agent-state"]').filter({ hasText: 'Works' }).waitFor({ timeout: 15_000 })
 
     const hidden = await client.callTool({ name: 'vault_read', arguments: { path: 'Notes/private/keys.md' } }) as { isError?: boolean }
     const outside = await client.callTool({ name: 'vault_read', arguments: { path: 'Tasks/research-market.md' } }) as { isError?: boolean }
@@ -107,7 +107,7 @@ async function main(): Promise<void> {
 
     await page.getByTestId('nav-agents').click()
     await desktop.getByTestId('agent-disconnect').click()
-    await desktop.locator('[data-testid="agent-state"]').filter({ hasText: /Found|Not installed/ }).waitFor({ timeout: 15_000 })
+    await desktop.locator('[data-testid="agent-state"]').filter({ hasText: /On this Mac|Not installed/ }).waitFor({ timeout: 15_000 })
     if (readFileSync(desktopConfig, 'utf8') !== DESKTOP_CONFIG) throw new Error('Disconnect did not give back the original Claude Desktop config.')
     console.log('stage 8 e2e ok')
   } finally {

@@ -34,7 +34,7 @@ import type {
 import { placed } from '../shared/place'
 import { revisionsMatch } from '../shared/workspace'
 import { readHelpers, writeHelpers } from './helpers'
-import { clampParallelLimit, defaultZone, HELPER_PARALLEL_MAX, isConnectionKind, isZoneMode, type HelperInput, type HelperZone, type ObservedCapabilities } from '../shared/helpers'
+import { clampParallelLimit, defaultZone, HELPER_PARALLEL_MAX, isConnectionKind, isZoneMode, WHOLE_FOLDER, type HelperInput, type HelperZone, type ObservedCapabilities } from '../shared/helpers'
 import { resolveVaultRelative, VaultPathError } from './vault-tree'
 import { DuplicateTaskIdError, WriteConflictError } from './errors'
 import {
@@ -914,6 +914,7 @@ function validateHelper(
     if (!input.zone || !Array.isArray(input.zone.folders) || !isZoneMode(input.zone.mode)) return { code: 'invalid_zone', message: 'That access setting could not be read' }
     const folders = [...new Set(input.zone.folders.map((folder) => typeof folder === 'string' ? folder.trim().replace(/\\/g, '/').replace(/\/+$/, '') : '').filter((folder) => folder.length > 0))]
     for (const folder of folders) {
+      if (folder === WHOLE_FOLDER) continue
       try {
         const stat = lstatSync(resolveVaultRelative(vaultRoot, folder))
         if (stat.isSymbolicLink() || !stat.isDirectory()) return { code: 'invalid_zone', message: `${folder} is not a folder in this vault` }

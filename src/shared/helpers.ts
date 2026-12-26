@@ -29,13 +29,32 @@ export interface GrokBinding {
  * A zone is what an outside agent may touch through Karto's MCP server: some folders of the vault and,
  * through task tools, the tasks of the helper's projects. The mode says what it may do there:
  * - read: search and read only;
- * - propose: also suggest changes and new notes for Review, and move its own tasks between statuses;
+ * - propose: also change and add notes, as far as each project's right allows, and move its own tasks between statuses;
  * - propose_and_log: also append to a project journal.
  * No mode writes an arbitrary note directly.
  */
 export type ZoneMode = 'read' | 'propose' | 'propose_and_log'
 
 export const ZONE_MODES: readonly ZoneMode[] = ['read', 'propose', 'propose_and_log']
+
+/** The one zone entry that means every folder and note, those made later included. An older Karto reads it as no folder at all. */
+export const WHOLE_FOLDER = '.'
+
+export function seesWholeFolder(folders: readonly string[]): boolean {
+  return folders.some((folder) => folder.trim() === WHOLE_FOLDER)
+}
+
+/** The zone's folders in plain words, for the screen and for the agent. */
+export function zoneFoldersLabel(folders: readonly string[], none = 'no folders yet'): string {
+  if (seesWholeFolder(folders)) return 'the whole folder'
+  return folders.length > 0 ? folders.join(', ') : none
+}
+
+export const ZONE_MODE_LABEL: Record<ZoneMode, string> = {
+  read: 'read only',
+  propose: 'read and change notes',
+  propose_and_log: 'read, change notes, and log to journals',
+}
 
 export interface HelperZone {
   folders: string[]

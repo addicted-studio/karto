@@ -3,12 +3,12 @@ import { agentGuideText, isNotionContentFile, notionCleanSegment, notionDestinat
 
 describe('getting started', () => {
   it('ticks steps from what is true, and counts them', () => {
-    const none = setupSteps({ folderReady: true, noteCount: 0, taskCount: 0, agentConnected: false })
-    expect(none.map((step) => step.done)).toEqual([false, false, false])
-    expect(setupProgress(none)).toEqual({ done: 0, total: 3, complete: false })
-    const some = setupSteps({ folderReady: true, noteCount: 12, taskCount: 0, agentConnected: true })
-    expect(some.filter((step) => step.done).map((step) => step.id)).toEqual(['notes', 'agent'])
-    const all = setupSteps({ folderReady: true, noteCount: 1, taskCount: 1, agentConnected: true })
+    const none = setupSteps({ folderReady: true, noteCount: 0, taskCount: 0, agentConnected: false, rulesWritten: false })
+    expect(none.map((step) => step.done)).toEqual([false, false, false, false])
+    expect(setupProgress(none)).toEqual({ done: 0, total: 4, complete: false })
+    const some = setupSteps({ folderReady: true, noteCount: 12, taskCount: 0, agentConnected: true, rulesWritten: false })
+    expect(some.filter((step) => step.done).map((step) => step.id)).toEqual(['agent', 'notes'])
+    const all = setupSteps({ folderReady: true, noteCount: 1, taskCount: 1, agentConnected: true, rulesWritten: true })
     expect(setupProgress(all).complete).toBe(true)
   })
 

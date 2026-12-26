@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import ignore, { type Ignore } from 'ignore'
 import { resolveVaultRelative, VaultPathError } from './vault-tree'
-import type { HelperZone } from '../shared/helpers'
+import { seesWholeFolder, type HelperZone } from '../shared/helpers'
 
 export type ZoneCheck = { ok: true; path: string; absolute: string } | { ok: false; message: string }
 
@@ -40,6 +40,7 @@ export function readFlowIgnore(vaultRoot: string): Ignore {
 
 export function zoneGuard(vaultRoot: string, zone: HelperZone): ZoneGuard {
   const rules = readFlowIgnore(vaultRoot)
+  const whole = seesWholeFolder(zone.folders)
   const folders = zone.folders.map(normalizeRelative).filter((folder) => folder.length > 0)
   let realVault: string
   try {
@@ -48,6 +49,8 @@ export function zoneGuard(vaultRoot: string, zone: HelperZone): ZoneGuard {
     realVault = vaultRoot
   }
   const inFolders = (path: string): boolean => {
+    // The whole folder is the user's notes; hidden folders at its top (.git, .obsidian) and .env files are not.
+    if (whole && path.length > 0 && !path.startsWith('.')) return true
     const subject = CASE_INSENSITIVE ? path.toLowerCase() : path
     return folders.some((folder) => {
       const root = CASE_INSENSITIVE ? folder.toLowerCase() : folder
@@ -68,8 +71,8 @@ export function zoneGuard(vaultRoot: string, zone: HelperZone): ZoneGuard {
     } catch (error) {
       return { ok: false, message: error instanceof VaultPathError ? error.message : 'That path is not valid' }
     }
-    if (folders.length === 0) return { ok: false, message: 'This connection’s zone has no folders. Ask the user to add one in Karto' }
-    if (!inFolders(path)) return { ok: false, message: `${path} is outside this connection’s zone (${folders.join(', ')})` }
+    if (folders.length === 0 && !whole) return { ok: false, message: 'This connection’s zone has no folders. Ask the user to add one in Karto' }
+    if (!inFolders(path)) return { ok: false, message: `${path} is outside this connection’s zone (${whole ? 'hidden files are never in it' : folders.join(', ')})` }
     if (ignored(path)) return { ok: false, message: `${path} is hidden from agents by .kartoignore` }
     // A symlink can point out of the zone. The real target has to pass the same checks.
     const real = realTarget(absolute)

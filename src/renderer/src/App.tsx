@@ -13,6 +13,7 @@ import { MainView } from './shell/MainView'
 import { TaskDetail } from './tasks/TaskDetail'
 import { AboutDialog } from './shell/AboutDialog'
 import { ClosePromptDialog } from './shell/ClosePrompt'
+import { RULES_FILE } from '../../shared/agent-rules'
 import { setupProgress, setupSteps, type SetupStep } from '../../domain/onboarding'
 import type { Selection } from './shell/selection'
 import { activateTab, activeTab, canTravel, closeTab, currentSelection, dropMissing, entryOf, movedPaths, newTabs, noteView, openHere, openTab, parseTabs, placeTab, reopenTab, restoredTabs, serializeTabs, stepTab, tabAt, tabPaths, travelTab } from '../../domain/tabs'
@@ -64,7 +65,7 @@ export function App() {
   /** Counts vault change events, so screens that read through the index can refetch. */
   const [vaultTick, setVaultTick] = useState(0)
   /** Getting started: what is true about agents and meetings, refreshed with the vault. */
-  const [setupFacts, setSetupFacts] = useState({ agentConnected: false, meetingsLinked: false })
+  const [setupFacts, setSetupFacts] = useState({ agentConnected: false, rulesWritten: false, meetingsLinked: false })
   const [note, setNote] = useState<NoteResult | null>(null)
   const [incoming, setIncoming] = useState<NoteResult | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -307,7 +308,9 @@ export function App() {
     void Promise.all([window.flow.agentsSnapshot(), window.flow.meetingsSnapshot()]).then(([agents, meetings]) => {
       if (cancelled) return
       setSetupFacts({
-        agentConnected: agents.cards.some((card) => card.state === 'connected' || card.state === 'verified'),
+        // Done when an app has really called, not when Karto wrote its settings.
+        agentConnected: agents.cards.some((card) => card.state === 'verified'),
+        rulesWritten: agents.rules !== null,
         meetingsLinked: meetings.links.length > 0,
       })
     }).catch(() => undefined)
@@ -327,6 +330,13 @@ export function App() {
     return () => {
       cancelled = true
     }
+  }, [session?.path, session?.state])
+
+  // An app that calls for the first time ticks its step while the person is looking at it.
+  useEffect(() => {
+    const flow = window.flow
+    if (!flow || session?.state !== 'ready') return
+    return flow.onRunsChanged(() => void flow.agentsSnapshot().then((agents) => setSetupFacts((current) => ({ ...current, agentConnected: agents.cards.some((card) => card.state === 'verified'), rulesWritten: agents.rules !== null }))).catch(() => undefined))
   }, [session?.path, session?.state])
 
   // The projects' files: again after the folder or the list of projects changed.
@@ -383,7 +393,9 @@ export function App() {
       void Promise.all([flow.agentsSnapshot(), flow.meetingsSnapshot()]).then(([agents, meetings]) => {
         if (vaultPathRef.current !== expected) return
         setSetupFacts({
-          agentConnected: agents.cards.some((card) => card.state === 'connected' || card.state === 'verified'),
+          // Done when an app has really called, not when Karto wrote its settings.
+        agentConnected: agents.cards.some((card) => card.state === 'verified'),
+        rulesWritten: agents.rules !== null,
           meetingsLinked: meetings.links.length > 0,
         })
       }).catch(() => undefined)
@@ -908,9 +920,11 @@ export function App() {
   const versions = window.flow?.versions ?? null
   const setup: SetupStep[] = setupSteps({
     folderReady: session.state === 'ready',
-    noteCount: recent?.notes.length ?? 0,
+    // The rules are a step of their own, not the notes someone brought.
+    noteCount: recent?.notes.filter((item) => item.relativePath !== RULES_FILE).length ?? 0,
     taskCount: workspace?.tasks.length ?? 0,
     agentConnected: setupFacts.agentConnected,
+    rulesWritten: setupFacts.rulesWritten,
   })
   const setupVisible = session.state === 'ready' && !session.onboardingDone && !setupProgress(setup).complete
   return (
@@ -1033,6 +1047,10 @@ export function App() {
             for (const folder of new Set([parent, ''])) {
               void flow.listDirectory(folder).then((listing) => setListings((current) => ({ ...current, [folder]: listing }))).catch(() => undefined)
             }
+          }}
+          onStart={() => {
+            if (!window.flow) return
+            void openAnother(() => window.flow!.startVault())
           }}
           onChoose={() => {
             if (!window.flow) return

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { connectionLabel, defaultZone, HELPER_PARALLEL_MAX, type ConnectionKind, type HelperInput, type HelperRecord, type ZoneMode } from '../../../shared/helpers'
+import { connectionLabel, defaultZone, HELPER_PARALLEL_MAX, seesWholeFolder, WHOLE_FOLDER, zoneFoldersLabel, ZONE_MODE_LABEL, type ConnectionKind, type HelperInput, type HelperRecord, type ZoneMode } from '../../../shared/helpers'
 import type { AgentsMdPlanView, ClaudeKeyStatus, GrokWebhookStatus } from '../../../shared/ipc'
 import { connectionOf } from '../../../agents/adapter'
 import { applyRole, ROLE_TEMPLATES, roleTemplate } from '../../../shared/roles'
@@ -31,6 +31,7 @@ export function HelperForm(props: {
   const [draft, setDraft] = useState(props.initial)
   const [error, setError] = useState<string | null>(null)
   const connection = connectionOf(draft.connection)
+  const whole = seesWholeFolder((draft.zone ?? defaultZone()).folders)
   return (
     <Dialog title={props.title} testId={props.testId} onClose={props.onClose}>
       {props.roles ? (
@@ -135,7 +136,16 @@ export function HelperForm(props: {
       <fieldset className="field" data-testid="helper-zone">
         <legend className="field-label">Access</legend>
         <p className="field-hint">What an app connected as this agent may touch</p>
-        <label className="field">
+        <label className="check-row">
+          <input
+            type="checkbox"
+            data-testid="helper-zone-whole"
+            checked={whole}
+            onChange={(event) => setDraft({ ...draft, zone: { ...(draft.zone ?? defaultZone()), folders: event.target.checked ? [WHOLE_FOLDER] : [] } })}
+          />
+          <span>The whole folder, with everything added later</span>
+        </label>
+        {whole ? null : <label className="field">
           <span className="field-label">Folders, one per line</span>
           <textarea
             className="text-input"
@@ -145,7 +155,8 @@ export function HelperForm(props: {
             placeholder="Clients/Acme"
             onChange={(event) => setDraft({ ...draft, zone: { ...(draft.zone ?? defaultZone()), folders: event.target.value.split('\n') } })}
           />
-        </label>
+          {(draft.zone ?? defaultZone()).folders.every((folder) => folder.trim().length === 0) ? <span className="field-hint">With no folders this agent sees no notes</span> : null}
+        </label>}
         <label className="field">
           <span className="field-label">May</span>
           <select
@@ -155,8 +166,8 @@ export function HelperForm(props: {
             onChange={(event) => setDraft({ ...draft, zone: { ...(draft.zone ?? defaultZone()), mode: event.target.value as ZoneMode } })}
           >
             <option value="read">Read only</option>
-            <option value="propose">Read and suggest changes (Review)</option>
-            <option value="propose_and_log">Read, suggest, and add to project journals</option>
+            <option value="propose">Read and change notes</option>
+            <option value="propose_and_log">Read, change notes, and add to project journals</option>
           </select>
         </label>
         <label className="check-row">
@@ -221,7 +232,7 @@ function AgentsMdPanel(props: { helperId: string; folders: string[] }) {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const where = props.folders.length > 0 ? props.folders.map((folder) => `${folder}/AGENTS.md`).join(', ') : 'AGENTS.md at the root of this folder'
+  const where = props.folders.length > 0 && !seesWholeFolder(props.folders) ? props.folders.map((folder) => `${folder}/AGENTS.md`).join(', ') : 'AGENTS.md at the root of this folder'
   const preview = async (): Promise<void> => {
     setBusy(true)
     setMessage(null)
@@ -326,7 +337,7 @@ export function HelperScreen(props: { helperId: string }) {
           </>
         ) : null}
         <p data-testid="helper-zone-summary">
-          Connected apps: {helper.zone.folders.length > 0 ? helper.zone.folders.join(', ') : 'no folders'} · {helper.zone.mode === 'read' ? 'read only' : helper.zone.mode === 'propose' ? 'read and suggest changes' : 'read, suggest, and log'}{helper.zone.meetings ? ' · meetings of its projects' : ''}.
+          Connected apps: {zoneFoldersLabel(helper.zone.folders)} · {ZONE_MODE_LABEL[helper.zone.mode]}{helper.zone.meetings ? ' · meetings of its projects' : ''}
         </p>
         {connection.startable ? (
           <p data-testid="helper-limits">

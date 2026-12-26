@@ -48,10 +48,11 @@ async function main(): Promise<void> {
     await setup.locator('[data-testid="setup-step"][data-done="true"]').first().waitFor({ timeout: 10_000 })
     const doneAtStart = await setup.locator('[data-testid="setup-step"][data-done="true"]').allInnerTexts()
     if (doneAtStart.length !== 1 || !doneAtStart[0]?.includes('Bring your notes')) throw new Error(`Unexpected steps done at start: ${doneAtStart.join(' | ')}`)
-    if (!(await page.getByTestId('setup-progress').innerText()).includes('1/3')) throw new Error('The sidebar row does not show 1/3.')
+    if (!(await page.getByTestId('setup-progress').innerText()).includes('1 of 4')) throw new Error('The sidebar row does not show 1 of 4.')
     await capture(app, page, 'checklist-1600x900.png')
 
     // The Notion export imports with clean names, under Notion/.
+    await page.getByTestId('setup-open-notes').click()
     await page.getByTestId('setup-notion').click()
     await page.getByTestId('setup-note').waitFor({ timeout: 20_000 })
     const noteText = await page.getByTestId('setup-note').innerText()
@@ -64,13 +65,8 @@ async function main(): Promise<void> {
     if (!existsSync(join(vault, 'Notion', 'Workspace', 'Projects', 'Daisy.md'))) throw new Error('The nested page did not land clean.')
     if (!existsSync(join(vault, 'Notion', 'Workspace', 'Projects', 'table.csv'))) throw new Error('The csv was dropped.')
 
-    // The guide for agents lands in the folder.
-    await page.getByTestId('setup-guide').click()
-    await page.getByTestId('setup-note').filter({ hasText: 'Karto guide for agents.md' }).waitFor({ timeout: 10_000 })
-    const guide = readFileSync(join(vault, 'Karto guide for agents.md'), 'utf8')
-    if (!guide.includes('propose_change') || !guide.includes('mcp-endpoint')) throw new Error('The guide lacks its content.')
-
     // Making a task ticks the task step by itself.
+    await page.getByTestId('setup-open-task').click()
     await page.getByTestId('setup-task').click()
     await page.getByTestId('new-task').click()
     await page.getByTestId('task-title').fill('First task')
@@ -79,8 +75,14 @@ async function main(): Promise<void> {
     await page.getByTestId('peek-close').click()
     await page.getByTestId('nav-home').click()
     await setup.locator('[data-testid="setup-step"][data-step="task"][data-done="true"]').waitFor({ timeout: 10_000 })
-    if (!(await page.getByTestId('setup-progress').innerText()).includes('2/3')) throw new Error('The sidebar row did not move to 2/3.')
+    if (!(await page.getByTestId('setup-progress').innerText()).includes('2 of 4')) throw new Error('The sidebar row did not move to 2 of 4.')
     await capture(app, page, 'progress-1600x900.png')
+
+    // The rules are written right here, and become a note the agents read.
+    await page.getByTestId('setup-open-rules').click()
+    await page.getByTestId('rules-save').click()
+    await setup.locator('[data-testid="setup-step"][data-step="rules"][data-done="true"]').waitFor({ timeout: 10_000 })
+    if (!readFileSync(join(vault, 'AGENTS.md'), 'utf8').startsWith('# Rules for agents')) throw new Error('The rules did not land in the folder.')
 
     // Hide puts the checklist and the row away, and they stay away after a restart.
     await page.getByTestId('setup-hide').click()

@@ -15,6 +15,7 @@ import { openRunStore, runsDatabasePath } from '../runs/database'
 import type { AgentActionRow, AgentClientKind } from '../shared/agents'
 import { CLIENT_LABEL, isAgentClientKind } from '../shared/agents'
 import { IPC, type AgentsMdPlanView, type AgentsSnapshot } from '../shared/ipc'
+import { createRules, readRules } from '../domain/agent-rules'
 import { planAgentsMd, type AgentsMdPlan } from '../domain/agents-md'
 import { isHookClient, previewHook, setHook } from '../mcp/hooks'
 import type { ProposalRecord } from '../shared/runs'
@@ -61,7 +62,7 @@ export function registerAgentsIpc(settingsDirectory: string, notify: () => void)
       }
       return { id: project.id, name: project.name, journalPath: path, journalExists: exists }
     })
-    return { ready: Boolean(folder), online: onlineOffered(settingsDirectory), cards: detectClients(environment(), connections), helpers: helpers.map((helper) => ({ id: helper.id, name: helper.name, mode: helper.zone.mode, folders: helper.zone.folders })), projects, actions: actions(open?.vaultId ?? null, helpers) }
+    return { ready: Boolean(folder), online: onlineOffered(settingsDirectory), rules: folder ? readRules(folder) : null, cards: detectClients(environment(), connections), helpers: helpers.map((helper) => ({ id: helper.id, name: helper.name, mode: helper.zone.mode, folders: helper.zone.folders })), projects, actions: actions(open?.vaultId ?? null, helpers) }
   }
 
   const actions = (vaultId: string | null, helpers: Array<{ id: string; name: string }>): AgentActionRow[] => {
@@ -167,6 +168,15 @@ export function registerAgentsIpc(settingsDirectory: string, notify: () => void)
     if (!connection) return { ok: false, message: `Connect ${CLIENT_LABEL[kind]} first` }
     const result = setHook(environment(), kind, connection, on === true)
     notify()
+    return result
+  })
+
+  ipcMain.handle(IPC.createAgentRules, (_event, text: unknown) => {
+    const folder = openFolder()
+    if (!folder) return { ok: false, message: 'Open a folder first' }
+    if (typeof text !== 'string' || text.length > 100_000) return { ok: false, message: 'That could not be read' }
+    const result = createRules(folder, text)
+    if (result.ok) notify()
     return result
   })
 

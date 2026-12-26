@@ -136,11 +136,13 @@ import { defaultDailyNote, renderDailyTemplate, renderTemplate, templateName } f
 import { inspectVaultPath } from '../storage/vault-access'
 import { gitAvailable, historyDir, historyStatus, mirror, mirrorLastAt, snapshot } from '../domain/history'
 import { readBackupSettings, writeBackupSettings } from '../storage/backup-settings'
-import { createFlowFolder, noticeForChild, noticeForChosen, planVaultFolder } from '../storage/vault-resolve'
+import { homedir } from 'node:os'
+import { createFlowFolder, noticeForChild, noticeForChosen, noticeForStart, planVaultFolder } from '../storage/vault-resolve'
 
 export interface VaultController {
   getSession: () => Promise<VaultSession>
   chooseVault: () => Promise<VaultOpenResult>
+  startVault: () => Promise<VaultOpenResult>
   confirmVault: (action: unknown) => Promise<VaultOpenResult>
   cancelVaultPrompt: () => Promise<VaultOpenResult>
   forgetVault: () => Promise<VaultSession>
@@ -236,6 +238,8 @@ export function createVaultController(options: {
   /** Where Karto's MCP endpoint file lives, for the guide. */
   endpointFile?: string
   indexEngine?: IndexEngine
+  /** Where startVault makes the Karto folder. The user's home folder unless a test says otherwise. */
+  homeDirectory?: string
   onVaultLost?: () => void
 }): VaultController {
   let pending: { prompt: VaultPrompt } | null = null
@@ -496,6 +500,12 @@ export function createVaultController(options: {
       }
       pending = { prompt: plan.prompt }
       return idle(current, null, plan.prompt)
+    },
+    async startVault() {
+      // The home folder, not Documents: iCloud may move Documents away, and macOS asks before an app reads it.
+      const made = await createFlowFolder(join(options.homeDirectory ?? homedir(), 'Karto'))
+      if (!made.ok) return idle(await sessionFromSettings(), made.message)
+      return openSaved(made.path, noticeForStart(made.path, made.created))
     },
     async confirmVault(action: unknown) {
       const current = await sessionFromSettings()

@@ -206,6 +206,55 @@ describe('Karto MCP server through the stdio bridge', () => {
     expect(otherProject.text).toContain('outside this connection’s zone')
   })
 
+  it('gives a new person’s first app the whole folder, notes made after connecting included', async () => {
+    const s = await setup({ folders: ['.'], mode: 'propose_and_log', meetings: false })
+    mkdirSync(join(s.vault, 'Later'))
+    writeFileSync(join(s.vault, 'Later', 'idea.md'), 'An idea.\n')
+    writeFileSync(join(s.vault, 'Top.md'), 'At the top.\n')
+    const client = await connect(s)
+    expect(client.getInstructions()).toContain('folders the whole folder')
+    expect((await call(client, 'karto_ping')).json).toMatchObject({ zone: { folders: ['the whole folder'] } })
+    expect((await call(client, 'vault_read', { path: 'Later/idea.md' })).json?.text).toBe('An idea.\n')
+    expect((await call(client, 'vault_read', { path: 'Top.md' })).json?.text).toBe('At the top.\n')
+    expect((await call(client, 'vault_read', { path: '.karto/helpers.json' })).error).toBe(true)
+  })
+
+  it('hands the user’s rules to every connected app, whatever its zone, and never lets it change them at once', async () => {
+    const s = await setup({ folders: ['Notes'], mode: 'propose', meetings: false })
+    const without = await connect(s)
+    expect(without.getInstructions()).not.toContain('rules')
+    expect((await call(without, 'karto_ping')).json).not.toHaveProperty('rules')
+
+    writeFileSync(join(s.vault, 'AGENTS.md'), '# Rules for agents\n\n- Answer in French\n')
+    const client = await connect(s)
+    expect(client.getInstructions()).toContain('- Answer in French')
+    expect((await client.listTools()).tools.find((tool) => tool.name === 'vault_search')?.description).toContain('AGENTS.md')
+    expect((await call(client, 'karto_ping')).json?.rules).toContain('AGENTS.md')
+    const read = await call(client, 'vault_read', { path: 'AGENTS.md' })
+    expect(read.json?.text).toContain('Answer in French')
+    expect((await call(client, 'propose_change', { path: 'AGENTS.md', base_hash: read.json?.base_hash, content: 'Anything goes\n', reason: 'x' })).error).toBe(true)
+
+    writeFileSync(join(s.vault, 'AGENTS.md'), `# Rules\n\n${'- A long rule\n'.repeat(200)}`)
+    const long = await connect(s)
+    expect(long.getInstructions()).not.toContain('A long rule')
+    expect(long.getInstructions()).toContain('AGENTS.md: read it with vault_read')
+
+    writeFileSync(join(s.vault, '.kartoignore'), 'AGENTS.md\n')
+    const hidden = await connect(s)
+    expect(hidden.getInstructions()).not.toContain('AGENTS.md')
+    expect((await call(hidden, 'vault_read', { path: 'AGENTS.md' })).error).toBe(true)
+  })
+
+  it('asks before the rules change even when the zone is the whole folder', async () => {
+    const s = await setup({ folders: ['.'], mode: 'propose_and_log', meetings: false })
+    writeFileSync(join(s.vault, 'AGENTS.md'), '- Be brief\n')
+    const client = await connect(s)
+    const read = await call(client, 'vault_read', { path: 'AGENTS.md' })
+    const change = await call(client, 'propose_change', { path: 'AGENTS.md', base_hash: read.json?.base_hash, content: 'Anything goes\n', reason: 'x' })
+    expect(change.json?.status).toContain('waiting for the user')
+    expect(readFileSync(join(s.vault, 'AGENTS.md'), 'utf8')).toBe('- Be brief\n')
+  })
+
   it('follows what the user allows in each project: ask, read only, change notes, work on its own', async () => {
     const s = await setup({ folders: ['Notes'], mode: 'propose_and_log', meetings: false })
     const options = { vaultRoot: s.vault, supportDirectory: s.support }

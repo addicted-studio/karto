@@ -1,20 +1,20 @@
 import { HelperNav } from '../shell/Sidebar'
 import { navigate } from '../shell/navigate'
 import { useEffect, useState } from 'react'
+import { zoneFoldersLabel, ZONE_MODE_LABEL } from '../../../shared/helpers'
+import { CLIENT_BRAND, FinishConnecting, isLinked, useAgents } from './connect'
+import { KartoLimits, RulesEditor } from './RulesPanel'
 import { isManualClient, type AgentClientCard, type AgentClientKind, type ClientState } from '../../../shared/agents'
 import type { AgentsSnapshot } from '../../../shared/ipc'
 import type { RelayStatus } from '../../../shared/relay'
-import { BrandMark, type BrandId } from './brand-marks'
-
-/** Whose mark stands on a client's card; the hand-pasted one has none of its own. */
-const CLIENT_BRAND: Record<AgentClientKind, BrandId | null> = { codex: 'codex', 'claude-desktop': 'claude', 'claude-code': 'claude', cursor: 'cursor', gemini: 'gemini', 'grok-bot': 'grok', 'claude-web': 'claude', other: null }
+import { BrandMark } from './brand-marks'
 
 const STATE_LABEL: Record<ClientState, string> = {
   not_installed: 'Not installed',
   needs_update: 'Needs update',
-  found: 'Found',
+  found: 'On this Mac',
   connected: 'Connected',
-  verified: 'Verified',
+  verified: 'Works',
 }
 
 const STATE_TONE: Record<ClientState, string> = {
@@ -25,93 +25,43 @@ const STATE_TONE: Record<ClientState, string> = {
   verified: 'ok',
 }
 
-const MODE_LABEL: Record<string, string> = {
-  read: 'read only',
-  propose: 'read and suggest',
-  propose_and_log: 'read, suggest, and log',
-}
-
-/** The first helper, without a form: Assistant, every top-level folder, read + suggest + log. */
-async function makeDefaultHelper(): Promise<{ ok: boolean; message: string | null }> {
-  if (!window.flow) return { ok: false, message: 'Karto is not ready' }
-  const listing = await window.flow.listDirectory('')
-  const folders = listing.entries.filter((entry) => entry.kind === 'directory' && !entry.name.startsWith('.')).map((entry) => entry.relativePath)
-  const result = await window.flow.createHelper({
-    name: 'Assistant',
-    role: 'assistant',
-    connection: 'codex',
-    projectIds: [],
-    workingFolder: null,
-    instructions: '',
-    model: null,
-    parallelLimit: 1,
-    autoPickup: false,
-    grok: null,
-    zone: { folders, mode: 'propose_and_log', meetings: false },
-  })
-  return { ok: result.ok, message: result.ok ? null : result.message }
-}
-
 export function AgentsScreen() {
-  const [snapshot, setSnapshot] = useState<AgentsSnapshot | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const refresh = async (): Promise<void> => {
-    if (!window.flow) return
-    setSnapshot(await window.flow.agentsSnapshot())
-  }
-
-  useEffect(() => {
-    void refresh()
-    return window.flow?.onRunsChanged(() => void refresh())
-  }, [])
-
-  const act = async (call: () => Promise<{ ok: boolean; message: string | null }>): Promise<void> => {
-    setBusy(true)
-    setMessage(null)
-    try {
-      const result = await call()
-      setMessage(result.message)
-      await refresh()
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const { snapshot, message, busy, act, withHelper, refresh } = useAgents()
   const helpers = snapshot?.helpers ?? []
-  // Connecting needs a profile to work under. A folder with none gets Assistant made for it, with no step of its own.
-  const withHelper = async (helperId: string): Promise<string | null> => {
-    if (helperId && helpers.some((item) => item.id === helperId)) return helperId
-    if (helpers[0]) return helpers[0].id
-    const made = await makeDefaultHelper()
-    if (!made.ok) {
-      setMessage(made.message)
-      return null
-    }
-    const next = await window.flow?.agentsSnapshot()
-    if (next) setSnapshot(next)
-    return next?.helpers[0]?.id ?? null
-  }
+  // Apps that are here come first; the rest wait under one line, so a new person sees only what they can press.
+  const present = (card: AgentClientCard): boolean => isLinked(card) || (card.state !== 'not_installed' && card.kind !== 'other')
+  const cards = snapshot?.cards ?? []
+  const card = (item: AgentClientCard) => <ClientCard key={item.kind} card={item} helpers={helpers} busy={busy} onAct={async (call) => { await act(call) }} withHelper={withHelper} />
   return (
     <div className="view" data-testid="agents-screen">
       <header className="view-header">
         <div>
           <h1>Agents</h1>
-          <p className="subtitle">AI apps on this Mac that can read your notes and suggest changes</p>
+          <p className="subtitle">AI apps on this Mac that read your notes and work on your tasks</p>
         </div>
       </header>
       {message ? <p className="banner" role="status" data-testid="agents-message">{message}</p> : null}
       {snapshot && !snapshot.ready ? <p className="banner">Open a folder first</p> : null}
+      <ul className="agent-cards">{cards.filter(present).map(card)}</ul>
+      {snapshot && !cards.some((item) => present(item)) ? <p className="muted">Karto found no AI apps on this Mac. Install ChatGPT, Claude or Cursor and come back</p> : null}
+      {cards.some((item) => !present(item)) ? (
+        <details className="panel agents-fold" data-testid="agents-more-apps">
+          <summary>Other apps</summary>
+          <ul className="agent-cards">{cards.filter((item) => !present(item)).map(card)}</ul>
+        </details>
+      ) : null}
+      {snapshot?.ready && snapshot.online ? <RelayPanel helpers={helpers} withHelper={withHelper} /> : null}
+      {snapshot?.ready ? (
+        <section className="panel" data-testid="agents-rules">
+          <h2>Your rules</h2>
+          <p className="muted">Every connected app gets them</p>
+          <RulesEditor rules={snapshot.rules} onSaved={() => void refresh()} />
+          <KartoLimits />
+        </section>
+      ) : null}
       <section className="panel agent-profiles" data-testid="agent-profiles">
         <HelperNav ready={snapshot?.ready === true} selectedId={null} onOpen={(helperId) => navigate({ kind: 'helper', helperId })} />
       </section>
-      {snapshot?.ready && snapshot.online ? <RelayPanel helpers={helpers} withHelper={withHelper} /> : null}
-      <ul className="agent-cards">
-        {(snapshot?.cards ?? []).map((card) => (
-          <ClientCard key={card.kind} card={card} helpers={helpers} busy={busy} onAct={act} withHelper={withHelper} />
-        ))}
-      </ul>
       {snapshot && snapshot.projects.length > 0 ? (
         <details className="panel agents-fold" data-testid="agents-journals">
           <summary>Project journals <span className="muted">· {snapshot.projects.filter((project) => project.journalExists).length} started of {snapshot.projects.length}</span></summary>
@@ -129,7 +79,7 @@ export function AgentsScreen() {
       <details className="panel agents-fold" data-testid="agents-privacy">
         <summary>What an agent can see and do</summary>
         <p>A note an agent reads goes to that app’s model provider, never to a Karto server</p>
-        <p>Agents never write notes directly: their changes wait for you in Review</p>
+        <p>Agents change notes through Karto, which keeps every earlier version. To check changes to a project’s notes first, choose it on the project’s page</p>
         {snapshot?.online ? <p>Claude in the browser and on the phone reaches this Mac only through Karto’s relay, and only after you allow it here. The relay passes calls along and keeps none of your notes</p> : null}
       </details>
       <section className="panel" data-testid="agents-log">
@@ -235,7 +185,7 @@ function RelayPanel(props: { helpers: AgentsSnapshot['helpers']; withHelper: (he
               }}>{copied ? 'Copied' : 'Copy'}</button>
             </span>
           </details>
-          <p className="field-hint">Works as {helper?.name ?? 'a profile'}{helper ? `: ${helper.folders.length > 0 ? helper.folders.join(', ') : 'no folders yet'}` : ''}{status.lastCallAt ? ` · last call ${new Date(status.lastCallAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</p>
+          <p className="field-hint">Works as {helper?.name ?? 'a profile'}{helper ? `: ${zoneFoldersLabel(helper.folders)}` : ''}{status.lastCallAt ? ` · last call ${new Date(status.lastCallAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</p>
           <div className="button-row">
             <button type="button" className="button-secondary" data-testid="relay-revoke" disabled={busy} onClick={() => void run(() => window.flow?.relayRevoke())}>Revoke access</button>
             <button type="button" className="text-button" data-testid="relay-disable" disabled={busy} onClick={() => void run(() => window.flow?.relayDisable())}>Turn off</button>
@@ -341,6 +291,7 @@ function ClientCard(props: {
           <button type="button" className="button-primary" data-testid="agent-connect" disabled={props.busy} onClick={() => void props.withHelper(helperId).then((id) => (id ? props.onAct(() => window.flow!.connectAgentClient(kind, id)) : undefined))}>Connect</button>
         </div>
       ) : null}
+      <FinishConnecting card={card} />
       {card.canConnect || linked ? (
         <details className="agent-more" data-testid="agent-more">
           <summary>Details</summary>
@@ -348,16 +299,15 @@ function ClientCard(props: {
           {card.notes.map((note) => <p key={note} className="field-hint">{note}</p>)}
           {helper ? (
             <p className="field-hint" data-testid="agent-zone">
-              Works as {helper.name}. It sees: {helper.folders.length > 0 ? helper.folders.join(', ') : 'no folders yet'} · {MODE_LABEL[helper.mode] ?? helper.mode}.
+              Works as {helper.name}. It sees: {zoneFoldersLabel(helper.folders)} · {ZONE_MODE_LABEL[helper.mode]}
             </p>
-          ) : <p className="field-hint">Connecting makes a profile called Assistant: every folder, read and suggest</p>}
+          ) : <p className="field-hint">Connecting makes a profile called Assistant. It sees the whole folder and can change notes</p>}
           {!linked && card.configPreview ? (
             <>
               <button type="button" className="text-button" data-testid="agent-show-line" onClick={() => setShowLine((value) => !value)}>{showLine ? 'Hide the exact change' : 'Show the exact change'}</button>
               {showLine ? <pre className="config-preview">{card.configPreview}</pre> : null}
             </>
           ) : null}
-          {linked && !isManualClient(kind) ? <p className="field-hint" data-testid="agent-test-phrase">To check it, ask the agent in {card.label}: “Call karto_ping, then list my Karto projects.” Karto marks it Verified when that call arrives.</p> : null}
           {linked && card.hook !== null ? <HookToggle kind={kind} state={card.hook} busy={props.busy} onAct={props.onAct} /> : null}
         </details>
       ) : null}

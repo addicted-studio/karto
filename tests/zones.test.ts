@@ -45,6 +45,21 @@ describe('zones', () => {
     expect(guard.check('').ok).toBe(false)
   })
 
+  it('opens the whole folder with one entry: notes at the top and folders made later, never hidden files', () => {
+    const root = vault()
+    const guard = zoneGuard(root, { folders: ['.'], mode: 'propose', meetings: false })
+    mkdirSync(join(root, 'Later'))
+    writeFileSync(join(root, 'Later', 'new.md'), 'later')
+    writeFileSync(join(root, '.env'), 'SECRET=1')
+    for (const path of ['Clients/Acme/plan.md', 'Later/new.md', 'Top.md']) expect(guard.check(path)).toMatchObject({ ok: true })
+    expect(guard.visible('Top.md')).toBe(true)
+    for (const path of ['.env', '.git/config', '.karto/workspace.json', 'Health/blood.md', '../x.md', '.', '']) expect(guard.check(path).ok).toBe(false)
+    symlinkSync('/etc', join(root, 'Out'))
+    expect(guard.check('Out/passwd').ok).toBe(false)
+    symlinkSync(join(root, '.env'), join(root, 'env.md'))
+    expect(guard.check('env.md').ok).toBe(false)
+  })
+
   it('hides .kartoignore paths and Karto’s own data even inside the zone, and from search', () => {
     const root = vault()
     const guard = zoneGuard(root, { folders: ['Clients/Acme', 'Health', '.karto'], mode: 'read', meetings: false })

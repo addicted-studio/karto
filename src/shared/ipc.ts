@@ -463,6 +463,8 @@ export interface AgentsSnapshot {
   /** Whether this Karto offers Claude on the web and phone. The beta does not. */
   online: boolean
   cards: AgentClientCard[]
+  /** The user's rules for agents (AGENTS.md at the top of the folder), without Karto's block. Null when there are none. */
+  rules: string | null
   helpers: Array<{ id: string; name: string; mode: ZoneMode; folders: string[] }>
   projects: Array<{ id: string; name: string; journalPath: string; journalExists: boolean }>
   actions: AgentActionRow[]
@@ -485,6 +487,8 @@ export interface FlowBridge {
   versions: FlowVersions
   getSession: () => Promise<VaultSession>
   chooseVault: () => Promise<VaultOpenResult>
+  /** Makes a Karto folder in the home folder and opens it, or opens the one already there. */
+  startVault: () => Promise<VaultOpenResult>
   confirmVault: (action: VaultChoiceAction) => Promise<VaultOpenResult>
   cancelVaultPrompt: () => Promise<VaultOpenResult>
   forgetVault: () => Promise<VaultSession>
@@ -665,6 +669,7 @@ export interface FlowBridge {
   createProjectJournal: (projectId: string) => Promise<{ ok: boolean; message: string | null }>
   hookPreview: (kind: AgentClientKind, on: boolean) => Promise<{ path: string; diff: string; note: string } | { message: string }>
   setHook: (kind: AgentClientKind, on: boolean) => Promise<{ ok: boolean; message: string | null }>
+  createAgentRules: (text: string) => Promise<{ ok: boolean; message: string | null }>
   agentsMdPlan: (helperId: string) => Promise<AgentsMdPlanView | null>
   agentsMdApply: (helperId: string) => Promise<{ ok: boolean; message: string | null }>
   meetingsSnapshot: () => Promise<MeetingsSnapshot>
@@ -698,6 +703,7 @@ export interface FlowBridge {
 export const IPC = {
   getSession: 'flow:get-session',
   chooseVault: 'flow:choose-vault',
+  startVault: 'flow:start-vault',
   confirmVault: 'flow:confirm-vault',
   cancelVaultPrompt: 'flow:cancel-vault-prompt',
   forgetVault: 'flow:forget-vault',
@@ -766,6 +772,7 @@ export const IPC = {
   createProjectJournal: 'flow:create-project-journal',
   hookPreview: 'flow:hook-preview',
   setHook: 'flow:set-hook',
+  createAgentRules: 'flow:create-agent-rules',
   agentsMdPlan: 'flow:agents-md-plan',
   agentsMdApply: 'flow:agents-md-apply',
   meetingsSnapshot: 'flow:meetings-snapshot',

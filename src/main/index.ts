@@ -114,6 +114,7 @@ function loadWindow(window: BrowserWindow): void {
 function registerVaultIpc(controller: VaultController): void {
   ipcMain.handle(IPC.getSession, () => controller.getSession())
   ipcMain.handle(IPC.chooseVault, () => controller.chooseVault())
+  ipcMain.handle(IPC.startVault, () => controller.startVault())
   ipcMain.handle(IPC.confirmVault, (_event, action: unknown) => controller.confirmVault(action))
   ipcMain.handle(IPC.cancelVaultPrompt, () => controller.cancelVaultPrompt())
   ipcMain.handle(IPC.forgetVault, () => controller.forgetVault())

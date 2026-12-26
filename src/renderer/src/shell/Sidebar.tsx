@@ -139,7 +139,7 @@ export function Sidebar(props: {
           <button type="button" className="setup-row" data-testid="setup-progress" onClick={props.onHome}>
             <NavIcon name="start" />
             <span className="setup-row-label">Getting started</span>
-            <span className="setup-row-count">{props.setup.done}/{props.setup.total}</span>
+            <span className="setup-row-count">{props.setup.done} of {props.setup.total}</span>
           </button>
         ) : null}
         <nav className="nav" aria-label="Karto">
@@ -479,7 +479,7 @@ export function HelperNav(props: { ready: boolean; selectedId: string | null; on
         </button>
       </div>
       {helpers.length === 0 ? (
-        <p className="helper-empty">None yet. Connect an app below and Karto makes one</p>
+        <p className="helper-empty">None yet. Connect an app and Karto makes one</p>
       ) : helpers.map((helper) => {
         const card = busyCard(helper.id)
         return (

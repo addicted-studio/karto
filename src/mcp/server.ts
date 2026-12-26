@@ -10,7 +10,7 @@ import { loadWorkspace } from '../domain/workspace'
 import { FLOW_VERSION } from '../shared/version'
 import { findConnection, updateConnection } from './connections'
 import { logSessionEnd, parseSessionEnd } from './session-log'
-import { flowTools, runTool, serverInstructions, type ToolContext } from './tools'
+import { flowTools, hasRules, runTool, serverInstructions, toolDescription, type ToolContext } from './tools'
 
 /**
  * Karto's MCP server for agents that come to Karto: Streamable HTTP on 127.0.0.1 only, stateless, JSON
@@ -119,8 +119,9 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       return
     }
     const mcp = new McpServer({ name: 'karto', title: 'Karto', version: FLOW_VERSION }, { instructions: serverInstructions(context) })
+    const rules = hasRules(context)
     for (const tool of flowTools()) {
-      mcp.registerTool(tool.name, { title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations }, (args: Record<string, unknown>) => runTool(tool, context, args ?? {}))
+      mcp.registerTool(tool.name, { title: tool.title, description: toolDescription(tool, rules), inputSchema: tool.inputSchema, annotations: tool.annotations }, (args: Record<string, unknown>) => runTool(tool, context, args ?? {}))
     }
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     response.on('close', () => {
