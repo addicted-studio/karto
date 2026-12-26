@@ -1,0 +1,18 @@
+# Karto Relay: claude.ai reaches Karto on the Mac through here. Deploy: npx wrangler deploy --config cloudflare/relay.toml
+name = "karto-relay"
+main = "relay.ts"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "RelayObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayObject"]
+
+# 120 requests a minute per address and relay, counted before any object wakes.
+[[ratelimits]]
+name = "RELAY_LIMIT"
+namespace_id = "4701"
+simple = { limit = 120, period = 60 }

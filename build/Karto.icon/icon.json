@@ -1,0 +1,14 @@
+{
+  "fill" : { "solid" : "srgb:0.78000,0.56000,0.34000,1.00000" },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : false, "image-name" : "box.png", "name" : "box" }
+      ],
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "specular" : false,
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

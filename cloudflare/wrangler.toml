@@ -1,0 +1,25 @@
+name = "flow-sync"
+main = "worker.ts"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "VaultObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VaultObject"]
+
+[[durable_objects.bindings]]
+name = "REGISTRY"
+class_name = "RegistryObject"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RegistryObject"]
+
+# The open door: how many folders may come in without the server key, and how much one folder may keep.
+# 0 seats closes it again; the key keeps working either way.
+[vars]
+FLOW_SYNC_OPEN_SEATS = "0"
+FLOW_SYNC_QUOTA_MB = "3072"

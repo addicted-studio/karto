@@ -1,0 +1,68 @@
+appId: app.karto.desktop
+# electron-builder 26 names the .app from executableName, so people see Karto.app in the disk image.
+productName: Karto
+executableName: Karto
+directories:
+  output: release
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!docs/**'
+  - '!fixtures/**'
+  - '!tests/**'
+  - '!scripts/**'
+  - '!schemas/**'
+  - '!release/**'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!vitest.config.ts'
+  - '!{.gitignore,.gitattributes,.editorconfig}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!README.md'
+  # The servers of sync and the relay are not part of the app
+  - '!cloudflare/**'
+asar: true
+asarUnpack:
+  - '**/*.node'
+  - 'node_modules/better-sqlite3/**'
+  - 'node_modules/@parcel/watcher/**'
+  - 'node_modules/@parcel/watcher-*/**'
+  # The Claude Agent SDK runs its own CLI binary; a binary inside app.asar cannot be executed.
+  - 'node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+# Where the app looks for updates: latest-mac.yml and the .zip beside it. The address belongs to karto.my,
+# so the files can move to other storage without a new build. Nothing is uploaded by the builder itself.
+publish:
+  provider: generic
+  url: https://karto.my/updates
+npmRebuild: true
+buildDependenciesFromSource: false
+mac:
+  category: public.app-category.productivity
+  # A plain square: macOS cuts the shape and adds the edge light and shadow. The builder makes the fallback .icns from it too
+  icon: build/Karto.icon
+  # Hardened runtime and entitlements apply when a Developer ID is used.
+  # identity null keeps a local unsigned build working without a certificate.
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  identity: null
+  notarize: false
+  target:
+    - target: dir
+      arch:
+        - arm64
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+linux:
+  target:
+    - target: dir
+      arch:
+        - x64
+  category: Office
+  executableName: karto
+  maintainer: Karto

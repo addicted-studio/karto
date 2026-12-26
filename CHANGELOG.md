@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.4.1 — 2026-12-27
+
+The first beta for other people. The app was called Flow before this release.
+
+- **Updates.** Karto finds new versions itself, downloads them in the background and installs them when it quits. Karto › Check for Updates asks right away.
+- **Signed and notarized.** macOS opens the app without a warning.
+- **Agents.** Claude Code, Codex, Claude and other clients connect through Karto's MCP server. Each project has its own rights: read, suggest, write notes, or full. Agents change notes at once and every version keeps who wrote it. Finished tasks wait in Review.
+- **Pages and Bases.** Pages nest inside projects. A Base shows pages as a table, cards, a board or a calendar.
+- **Canvas and Universe.** Mind maps and flowcharts in the JSON Canvas format, and a graph of all notes.
+- **Obsidian folders** open as they are, with their boards, formulas, embeds, math, Mermaid and footnotes.
+- **Tabs, Go to… and PDFs.** ⌘O finds a note, task or project, ⌘T opens a tab, PDFs open inside Karto.
+- **Drag and drop in the sidebar.** Notes, pages and folders move between folders and projects. Links follow, and Undo puts them back.
+- **Pocket** holds files for agents. **This Mac** shows running agent sessions.
+- **Capture** from anywhere with ⌥Space. Quick add understands `#project`, `@agent` and `/due friday`.
+- **Archive.** Done tasks move there a week after they are done.
+
+Not in the beta: sync, and Claude on the web and phone.
+
+## 0.3.0 — 2026-11-03
+
+- Meetings from Daisy show inside projects.
+
+## 0.2.0 — 2026-11-02
+
+- Claude helpers, several helpers at once, and a queue.
+
+## 0.1.0 — 2026-11-01
+
+First useful release. Karto opens one folder on this computer, edits Markdown notes and tasks, and can run one Codex helper. A helper’s changes wait in Review until you accept them.
+
+- Open or create a folder, browse it, and search notes. Karto does not upload the folder and does not rewrite files it only reads.
+- Tasks, projects, Inbox, and the shared board (Backlog, In progress, Review, Done). A task is one file, shown in every view that matches it.
+- Live Markdown: wikilinks, task checkboxes, Obsidian callouts, and images that live in the folder. A missing image says “Image not found”. Block ids stay in the file and stay out of the reading view.
+- One named Codex helper. Start, watch, stop, answer a question, and accept or decline a diff. Accept does not mark the task Done. A failed or cancelled run does not become Done. After a crash, an open run is Unknown, not Idle, and Karto does not start it again.
+- Closing the window while a helper is working asks whether to keep it running or quit and stop. Quit asks separately and does not leave the helper running.
+- First launch explains the folder, that Codex is optional, and that Review waits for you.
+- Previous versions of a note stay under Application Support. Settings can show the notes folder and the Karto data folder.
+- Unsigned Apple Silicon `.app`, `.dmg`, and `.zip` packaging. Signing and notarization are optional and use your own credentials.
+
+Not in 0.1: a live Claude or Grok helper, a queue, an MCP server, one-click agent connect, and Daisy meetings.

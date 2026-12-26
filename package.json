@@ -1,0 +1,96 @@
+{
+  "name": "karto",
+  "version": "0.4.1",
+  "private": true,
+  "description": "Local-first notes, tasks, and named helpers for macOS.",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://karto.my",
+  "main": "./out/main/index.js",
+  "author": "Karto",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "postinstall": "node scripts/ensure-electron.mjs",
+    "predev": "node scripts/ensure-electron.mjs",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck:cloudflare": "tsc --noEmit -p cloudflare/tsconfig.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web && npm run typecheck:cloudflare",
+    "sync:cloudflare:dev": "wrangler dev --config cloudflare/wrangler.toml",
+    "sync:cloudflare:deploy": "wrangler deploy --config cloudflare/wrangler.toml",
+    "relay:cloudflare:dev": "wrangler dev --config cloudflare/relay.toml",
+    "relay:cloudflare:deploy": "wrangler deploy --config cloudflare/relay.toml",
+    "test": "vitest run",
+    "package:linux": "node scripts/ensure-electron.mjs && npm run build && electron-builder --linux dir --x64",
+    "package:mac": "node scripts/ensure-electron.mjs && npm run build && electron-builder --mac dir --arm64",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs",
+    "probe:codex": "tsx scripts/probe-codex.ts",
+    "codegen:codex": "tsx scripts/codegen-codex.ts",
+    "verify:macos": "bash scripts/verify-macos.sh",
+    "verify:release": "node scripts/verify-release.mjs",
+    "measure:vault": "tsx scripts/measure-vault-perf.ts",
+    "fixtures:materialize": "tsx scripts/materialize-fixtures.ts",
+    "test:e2e": "node scripts/ensure-electron.mjs && tsx tests/e2e/shell.spec.ts && tsx tests/e2e/tasks.spec.ts && tsx tests/e2e/knowledge.spec.ts && tsx tests/e2e/task-page.spec.ts && tsx tests/e2e/codex-loop.spec.ts && tsx tests/e2e/stage5.spec.ts && tsx tests/e2e/stage6.spec.ts && tsx tests/e2e/stage7.spec.ts && tsx tests/e2e/stage8.spec.ts && tsx tests/e2e/stage9.spec.ts && tsx tests/e2e/stage10.spec.ts && tsx tests/e2e/stage11.spec.ts && tsx tests/e2e/stage12.spec.ts && tsx tests/e2e/stage13.spec.ts && tsx tests/e2e/stage14.spec.ts && tsx tests/e2e/stage15.spec.ts && tsx tests/e2e/stage16.spec.ts && tsx tests/e2e/stage17.spec.ts && tsx tests/e2e/stage19.spec.ts && tsx tests/e2e/stage20.spec.ts && tsx tests/e2e/stage21.spec.ts && tsx tests/e2e/stage22.spec.ts && tsx tests/e2e/stage23.spec.ts && tsx tests/e2e/stage24.spec.ts && tsx tests/e2e/stage25.spec.ts && tsx tests/e2e/stage26.spec.ts && tsx tests/e2e/stage27.spec.ts && tsx tests/e2e/stage28.spec.ts && tsx tests/e2e/stage29.spec.ts && tsx tests/e2e/stage30.spec.ts && tsx tests/e2e/stage31.spec.ts && tsx tests/e2e/stage32.spec.ts && tsx tests/e2e/stage33.spec.ts && tsx tests/e2e/stage35.spec.ts && tsx tests/e2e/stage37.spec.ts",
+    "verify:codex-loop": "tsx scripts/verify-codex-loop.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.316",
+    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
+    "@codemirror/commands": "6.8.0",
+    "@codemirror/lang-markdown": "6.3.2",
+    "@codemirror/language": "6.11.0",
+    "@codemirror/state": "6.5.2",
+    "@codemirror/view": "6.36.2",
+    "@lezer/highlight": "1.2.1",
+    "@lezer/markdown": "1.3.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@parcel/watcher": "2.6.0",
+    "ajv": "8.20.0",
+    "better-sqlite3": "13.0.3",
+    "electron-updater": "6.8.12",
+    "ignore": "7.0.14",
+    "jsonc-parser": "3.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261116.1",
+    "@fontsource-variable/inter": "5.3.0",
+    "@openai/codex": "0.166.0",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "22.19.15",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "katex": "0.19.1",
+    "mermaid": "13.0.0",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.64.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.0.5",
+    "wrangler": "^4.162.0"
+  },
+  "optionalDependencies": {
+    "@parcel/watcher-darwin-arm64": "2.6.0",
+    "@parcel/watcher-linux-x64-glibc": "2.6.0"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    }
+  }
+}

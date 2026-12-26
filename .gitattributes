@@ -1,0 +1,6 @@
+* text=auto eol=lf
+fixtures/vault/** -text
+docs/references/*.png binary
+docs/references/*.svg -text
+resources/*.svg -text
+src/renderer/public/*.svg -text

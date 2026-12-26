@@ -1,0 +1,6 @@
+generator: codex app-server generate-ts
+codex: 0.166.0
+command: codex app-server generate-ts --out schemas/codex
+json-schema: codex app-server generate-json-schema (ClientRequest.json and ClientNotification.json in schemas/codex-json)
+docs: https://learn.chatgpt.com/docs/app-server
+checked: 2026-11-01
