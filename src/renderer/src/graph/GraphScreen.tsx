@@ -133,7 +133,7 @@ export function GraphScreen(props: { focus: string | null; tick: number; onOpenN
         context.fill()
         if (node.degree >= labelFrom || node.kind === 'project' || node.path === hover || near.has(node.path)) {
           context.fillStyle = dim ? muted : ink
-          context.font = `${11 / view.scale}px Inter, system-ui, sans-serif`
+          context.font = `${11 / view.scale}px "Golos Text Variable", system-ui, sans-serif`
           context.textAlign = 'center'
           context.fillText(node.title, body.x, body.y + radius + 12 / view.scale)
         }
