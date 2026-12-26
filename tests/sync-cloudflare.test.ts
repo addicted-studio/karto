@@ -33,7 +33,7 @@ beforeAll(async () => {
   url = `http://127.0.0.1:${port}`
   worker = spawn(
     join('node_modules', '.bin', 'wrangler'),
-    ['dev', '--config', join('cloudflare', 'wrangler.toml'), '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort()), '--persist-to', join(base, 'state'), '--var', `FLOW_SYNC_SERVER_KEY:${SERVER_KEY}`, '--show-interactive-dev-session=false'],
+    ['dev', '--config', join('cloudflare', 'wrangler.toml'), '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort()), '--persist-to', join(base, 'state'), '--var', `FLOW_SYNC_SERVER_KEY:${SERVER_KEY}`, '--var', 'FLOW_SYNC_OPEN_SEATS:25', '--show-interactive-dev-session=false'],
     { stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } },
   )
   for (let tries = 0; tries < 240; tries += 1) {
