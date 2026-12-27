@@ -10,6 +10,8 @@ import { pathToFileURL } from 'node:url'
 export function notarizeDmg(dmg, feed, env = process.env) {
   const credentials = env.APPLE_API_KEY
     ? ['--key', env.APPLE_API_KEY, '--key-id', env.APPLE_API_KEY_ID, '--issuer', env.APPLE_API_ISSUER]
+    : env.APPLE_KEYCHAIN_PROFILE
+    ? ['--keychain-profile', env.APPLE_KEYCHAIN_PROFILE]
     : ['--apple-id', env.APPLE_ID, '--password', env.APPLE_APP_SPECIFIC_PASSWORD, '--team-id', env.APPLE_TEAM_ID]
   step('codesign', ['--force', '--timestamp', '--sign', `Developer ID Application: ${env.CSC_NAME}`, dmg])
   step('xcrun', ['notarytool', 'submit', dmg, '--wait', ...credentials])

@@ -23,7 +23,7 @@ if (sign && !process.env.CSC_NAME) {
 }
 if (notarize && !sign) fail('FLOW_MAC_NOTARIZE=1 also needs FLOW_MAC_SIGN=1.')
 if (notarize && !appleCredentials()) {
-  fail('FLOW_MAC_NOTARIZE=1 needs APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, and APPLE_TEAM_ID, or APPLE_API_KEY, APPLE_API_KEY_ID, and APPLE_API_ISSUER.')
+  fail('FLOW_MAC_NOTARIZE=1 needs APPLE_KEYCHAIN_PROFILE, or APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, and APPLE_TEAM_ID, or APPLE_API_KEY, APPLE_API_KEY_ID, and APPLE_API_ISSUER.')
 }
 
 const env = { ...process.env }
@@ -105,7 +105,7 @@ console.log('ok')
 function appleCredentials() {
   const password = process.env.APPLE_ID && process.env.APPLE_APP_SPECIFIC_PASSWORD && process.env.APPLE_TEAM_ID
   const api = process.env.APPLE_API_KEY && process.env.APPLE_API_KEY_ID && process.env.APPLE_API_ISSUER
-  return Boolean(password || api)
+  return Boolean(password || api || process.env.APPLE_KEYCHAIN_PROFILE)
 }
 
 function run(command, args) {

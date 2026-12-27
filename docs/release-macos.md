@@ -17,7 +17,7 @@ export APPLE_API_KEY="$HOME/path/to/AuthKey_KEYID.p8" APPLE_API_KEY_ID=KEYID APP
 npm run verify:release
 ```
 
-`CSC_NAME` is the certificate name without the `Developer ID Application:` prefix. When the certificate is not in the login keychain, set `CSC_LINK` (the `.p12`) and `CSC_KEY_PASSWORD`. Instead of the API key, notarization also takes `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`.
+`CSC_NAME` is the certificate name without the `Developer ID Application:` prefix. When the certificate is not in the login keychain, set `CSC_LINK` (the `.p12`) and `CSC_KEY_PASSWORD`. Instead of the API key, notarization also takes `APPLE_KEYCHAIN_PROFILE`, a profile saved with `xcrun notarytool store-credentials`, or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`.
 
 The app is not sandboxed: it opens a folder the person picks and starts agent CLIs. The entitlements allow JIT and unsigned executable memory (Electron and V8) and turn off library validation (native modules).
 

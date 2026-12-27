@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 — 2026-12-27
+
+- **Getting started.** Connect your AI apps, take a ready set of rules for them, start the first project and bring your notes, all from Home. The rules land in Pocket: drag the file into your AI app and it sets up the project with you.
+- **A tour** shows what is where. To see it again: Settings › Take the tour.
+- **More for agents.** They can create projects and tasks through Karto's MCP server.
+- **Keep free.** Choose how much of the disk should stay free. Agents see it and clean up the files they made.
+- **Side panel.** Agents at work shows who is working, on what task and at which step. It and This Mac can be hidden in Settings.
+- **One look.** The same typefaces as karto.my, fewer text sizes and colours.
+
 ## 0.4.1 — 2026-12-27
 
 The first beta for other people. The app was called Flow before this release.
