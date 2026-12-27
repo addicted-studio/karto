@@ -45,8 +45,9 @@ export function noticeForChosen(path: string): string {
   return `Using ${path}. Karto opened this folder as it is and did not create a new folder`
 }
 
-export function noticeForStart(path: string, created: boolean): string {
-  return created ? `Your notes live in ${path}. Open it in Finder any time` : `Using ${path}, which was already there`
+export function noticeForStart(path: string, created: boolean): string | null {
+  // The person has just read where the folder goes and pressed the button for it.
+  return created ? null : `Using ${path}, which was already there`
 }
 
 export function noticeForChild(path: string, created: boolean): string {

@@ -11,7 +11,6 @@ export function SetupChecklist(props: {
   steps: SetupStep[]
   onHide: () => void
   onChoose: () => void
-  onOpenBoard: () => void
   onOpenAgents: () => void
   onRefreshHome: () => void
 }) {
@@ -49,9 +48,9 @@ export function SetupChecklist(props: {
   const bodies: Record<SetupStep['id'], ReactNode> = {
     notes: (
       <div className="setup-actions">
-        <button type="button" className="button-secondary" data-testid="setup-obsidian" onClick={props.onChoose}>Open a folder or Obsidian vault</button>
-        <button type="button" className="button-secondary" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export…</button>
-        <button type="button" className="button-secondary" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export…</button>
+        <button type="button" className="button-secondary" data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
+        <button type="button" className="button-secondary" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
+        <button type="button" className="button-secondary" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
       </div>
     ),
     agent: <ConnectApps agents={agents} onMore={props.onOpenAgents} />,
@@ -62,32 +61,27 @@ export function SetupChecklist(props: {
       }} />
     ),
     task: (
-      <>
-        <p className="setup-say">Send this to your AI app</p>
-        <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
-        <button type="button" className="text-button" data-testid="setup-task" onClick={props.onOpenBoard}>Add a task myself</button>
-      </>
+      <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
     ),
   }
   return (
     <section className="panel setup" data-testid="setup">
       <div className="setup-head">
-        <h2>Getting started <span className="muted">{done} of {props.steps.length}</span></h2>
+        <h2>Getting started</h2>
         <button type="button" className="text-button" data-testid="setup-hide" onClick={props.onHide}>Hide</button>
       </div>
-      <div className="setup-bar" aria-hidden="true"><span style={{ width: `${(done / props.steps.length) * 100}%` }} /></div>
       <ol className="setup-steps">
         {props.steps.map((step) => (
           <li key={step.id} className="setup-step" data-testid="setup-step" data-step={step.id} data-done={step.done ? 'true' : 'false'}>
             <button type="button" className="setup-step-head" data-testid={`setup-open-${step.id}`} aria-expanded={open === step.id} onClick={() => setPicked({ id: open === step.id ? null : step.id, done })}>
-              <span className="setup-emoji" aria-hidden="true">{step.emoji}</span>
+              <span className="setup-mark" role={step.done ? 'img' : undefined} aria-label={step.done ? 'Done' : undefined}>{step.done ? '✓' : null}</span>
               <span className="setup-text">
                 <span className="setup-title">{step.title}</span>
-                {!step.done ? <span className="setup-hint">{step.hint}</span> : null}
+                {open === step.id && !step.done && step.hint ? <span className="setup-hint">{step.hint}</span> : null}
               </span>
-              {step.done ? <span className="setup-check" role="img" aria-label="Done">✓</span> : null}
             </button>
-            {open === step.id ? <div className="setup-body">{bodies[step.id]}</div> : null}
+            {/* Closed, not removed: what was typed is still there when the step opens again. */}
+            <div className="setup-body" hidden={open !== step.id}>{bodies[step.id]}</div>
           </li>
         ))}
       </ol>

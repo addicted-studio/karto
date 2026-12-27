@@ -312,12 +312,12 @@ function NoVault(props: { busy: boolean; onStart: () => void; onChoose: () => vo
       <ul className="choice-list welcome-choices">
         <li>
           <h2>Start fresh</h2>
-          <p>Karto makes a folder named Karto in your home folder</p>
+          <p>A new folder named Karto in your home folder</p>
           <button type="button" className="button-primary" data-testid="start-folder" onClick={props.onStart} disabled={props.busy}>Create my folder</button>
         </li>
         <li>
           <h2>I have notes</h2>
-          <p>Open an Obsidian vault or any folder of Markdown files. They stay where they are</p>
+          <p>An Obsidian vault or any folder with Markdown files</p>
           <button type="button" className="button-secondary" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>Open folder</button>
         </li>
       </ul>
@@ -378,7 +378,6 @@ function HomeView(props: {
             steps={props.setup}
             onHide={props.onSetupHide}
             onChoose={props.onChoose}
-            onOpenBoard={() => props.onOpenBoard(ALL_BOARD_ID)}
             onOpenAgents={props.onOpenAgents}
             onRefreshHome={props.onRefreshHome}
           />

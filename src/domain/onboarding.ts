@@ -15,18 +15,18 @@ export type SetupStepId = 'notes' | 'agent' | 'rules' | 'task'
 
 export interface SetupStep {
   id: SetupStepId
-  emoji: string
   title: string
-  hint: string
+  /** One line under the title of the open step. */
+  hint: string | null
   done: boolean
 }
 
 export function setupSteps(input: SetupInput): SetupStep[] {
   return [
-    { id: 'agent', emoji: '🤖', title: 'Connect your AI apps', hint: 'They read your notes and work on your tasks', done: input.agentConnected },
-    { id: 'rules', emoji: '📏', title: 'Set your rules', hint: 'Ready to use: your agents keep your projects and tasks in order', done: input.rulesWritten },
-    { id: 'task', emoji: '🚀', title: 'Set up your first project', hint: 'Your agent asks what you are busy with and sets it up', done: input.taskCount > 0 },
-    { id: 'notes', emoji: '📁', title: 'Bring your notes', hint: 'From Obsidian, Notion, ChatGPT or any folder', done: input.folderReady && input.noteCount > 0 },
+    { id: 'agent', title: 'Connect your AI apps', hint: 'They read your notes and work on your tasks', done: input.agentConnected },
+    { id: 'rules', title: 'Set your rules', hint: 'Your agents will keep your projects, tasks and decisions in order', done: input.rulesWritten },
+    { id: 'task', title: 'Set up your first project', hint: 'Send this to your AI app. It will ask what you are busy with', done: input.taskCount > 0 },
+    { id: 'notes', title: 'Bring your notes', hint: null, done: input.folderReady && input.noteCount > 0 },
   ]
 }
 

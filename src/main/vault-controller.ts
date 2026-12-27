@@ -252,7 +252,7 @@ export function createVaultController(options: {
   let watchTimer: ReturnType<typeof setTimeout> | null = null
   const watchPending = new Set<string>()
 
-  async function openSaved(vaultPath: string, notice: string): Promise<VaultOpenResult> {
+  async function openSaved(vaultPath: string, notice: string | null): Promise<VaultOpenResult> {
     writeVaultPath(options.settingsDirectory, vaultPath)
     pending = null
     indexedVault = null

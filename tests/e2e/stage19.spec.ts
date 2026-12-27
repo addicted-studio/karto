@@ -66,8 +66,7 @@ async function main(): Promise<void> {
     if (!existsSync(join(vault, 'Notion', 'Workspace', 'Projects', 'table.csv'))) throw new Error('The csv was dropped.')
 
     // Making a task ticks the task step by itself.
-    await page.getByTestId('setup-open-task').click()
-    await page.getByTestId('setup-task').click()
+    await page.getByTestId('nav-all-tasks').click()
     await page.getByTestId('new-task').click()
     await page.getByTestId('task-title').fill('First task')
     await page.getByTestId('create-task-submit').click()
@@ -82,7 +81,7 @@ async function main(): Promise<void> {
     await page.getByTestId('setup-open-rules').click()
     await page.getByTestId('rules-save').click()
     await setup.locator('[data-testid="setup-step"][data-step="rules"][data-done="true"]').waitFor({ timeout: 10_000 })
-    if (!readFileSync(join(vault, 'AGENTS.md'), 'utf8').startsWith('# Rules for agents')) throw new Error('The rules did not land in the folder.')
+    if (!readFileSync(join(vault, 'AGENTS.md'), 'utf8').startsWith('# How to work in my Karto')) throw new Error('The rules did not land in the folder.')
 
     // Hide puts the checklist and the row away, and they stay away after a restart.
     await page.getByTestId('setup-hide').click()

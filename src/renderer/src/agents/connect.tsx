@@ -16,8 +16,8 @@ const RELOAD: Partial<Record<AgentClientKind, string>> = {
   gemini: 'Start a new Gemini CLI session',
 }
 
-/** A call to karto_ping is what turns the card to Works. */
-export const TEST_PHRASE = 'Call karto_ping and tell me what you can do in my Karto'
+/** Any call to Karto turns the card to Works, so this asks for something only a look inside can answer. */
+export const TEST_PHRASE = 'Look into my Karto and tell me what you see'
 
 /** What makes the rules work for a new person: the agent asks, and the projects and tasks appear. */
 export const START_PHRASE = 'Read my rules in Karto and help me set it up'
@@ -114,7 +114,7 @@ export function PhraseToSend(props: { phrase: string; testId: string }) {
 }
 
 /** What is left to do in the app after Connect: load Karto, then ask one thing. It goes away when the app calls. */
-export function FinishConnecting(props: { card: AgentClientCard }) {
+export function FinishConnecting(props: { card: AgentClientCard; quiet?: boolean }) {
   if (props.card.state !== 'connected' || isManualClient(props.card.kind)) return null
   return (
     <div className="agent-finish" data-testid="agent-finish">
@@ -125,7 +125,7 @@ export function FinishConnecting(props: { card: AgentClientCard }) {
           <PhraseToSend phrase={TEST_PHRASE} testId="agent-test-phrase" />
         </li>
       </ol>
-      <p className="field-hint">This changes to Works when the app answers</p>
+      {props.quiet ? null : <p className="field-hint">This changes to Works when the app answers</p>}
     </div>
   )
 }
@@ -150,20 +150,20 @@ export function ConnectApps(props: { agents: ReturnType<typeof useAgents>; onMor
               <div className="setup-app-row">
                 <BrandMark id={CLIENT_BRAND[card.kind]} />
                 <span className="setup-app-name">{card.label}</span>
-                {card.state === 'verified' ? <span className="pill pill-ok">Works</span>
-                  : card.state === 'connected' ? <span className="pill pill-info">Connected</span>
-                    : <button type="button" className="button-primary" data-testid="setup-connect" disabled={busy} onClick={() => void act(async () => {
+                {card.state === 'verified' ? <span className="muted">Works</span>
+                  : card.state === 'connected' ? <span className="muted">Waiting for its answer</span>
+                    : <button type="button" className="button-secondary" data-testid="setup-connect" disabled={busy} onClick={() => void act(async () => {
                       const id = await withHelper('')
                       return id ? window.flow!.connectAgentClient(card.kind, id) : { ok: false, message: 'Karto could not make a profile for this app' }
                     })}>Connect</button>}
               </div>
-              <FinishConnecting card={card} />
+              <FinishConnecting card={card} quiet />
             </li>
           ))}
         </ul>
       )}
       {failed ? <p className="banner" role="alert">{message}</p> : null}
-      <button type="button" className="text-button" data-testid="setup-agents" onClick={props.onMore}>Other apps and settings</button>
+      <button type="button" className="text-button" data-testid="setup-agents" onClick={props.onMore}>Other apps</button>
     </>
   )
 }
