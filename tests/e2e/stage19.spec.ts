@@ -43,6 +43,7 @@ async function main(): Promise<void> {
     await page.getByTestId('vault-choice-default').click()
     const setup = page.getByTestId('setup')
     await setup.waitFor({ timeout: 20_000 })
+    await page.getByTestId('tour-skip').click()
 
     // The notes step is done (the folder has a note); the rest are not.
     await setup.locator('[data-testid="setup-step"][data-done="true"]').first().waitFor({ timeout: 10_000 })

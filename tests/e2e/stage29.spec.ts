@@ -59,6 +59,7 @@ async function main(): Promise<void> {
     await page.getByTestId('open-folder').click()
     await page.getByTestId('vault-choice-default').click()
     await page.getByTestId('setup').waitFor({ timeout: 20_000 })
+    await page.getByTestId('tour-skip').click()
 
     if (!(await page.getByTestId('setup-chatgpt').count())) await page.getByTestId('setup-open-notes').click()
     await page.getByTestId('setup-chatgpt').click()

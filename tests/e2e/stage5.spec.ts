@@ -51,6 +51,7 @@ async function main(): Promise<void> {
     await page.getByTestId('vault-choice-default').click()
     // Getting started: a checklist on Home with a progress row in the sidebar; Hide puts it away for good.
     await page.getByTestId('setup').waitFor()
+    await page.getByTestId('tour-skip').click()
     await page.getByTestId('setup-progress').waitFor()
     await capture(app, page, 'onboarding-tour.png')
     await page.getByTestId('setup-hide').click()

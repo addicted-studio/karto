@@ -163,7 +163,7 @@ export function Sidebar(props: {
               <span>Meetings</span>
             </button>
           ) : null}
-          <div className="section-row">
+          <div className="section-row" data-tour="projects">
             <h2 className="section-label">Projects</h2>
             <button
               type="button"
@@ -287,7 +287,7 @@ export function Sidebar(props: {
               ) : null}
             </div>
           ) : null}
-          <div className="section-row" data-search-keep="true">
+          <div className="section-row" data-search-keep="true" data-tour="notes">
             <h2 className="section-label" data-testid="knowledge-label">{searchingNow ? (props.searchResult?.ok ? `Pages · ${props.searchResult.matches.length}${props.searchResult.truncated ? '+' : ''}` : 'Pages') : 'Other notes'}</h2>
             <button
               type="button"

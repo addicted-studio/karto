@@ -1,3 +1,4 @@
+import { setSideBlock, useSideBlock } from './side-blocks'
 import type { ProjectPageProps } from '../tasks/ProjectPage'
 import { navigate } from './navigate'
 import { linkPreviewsOn, setLinkPreviews } from '../editor/LinkCard'
@@ -64,6 +65,7 @@ export function MainView(props: {
   onOpenMeetings: () => void
   onRefreshHome: () => void
   onShowSetup: () => void
+  onTour: () => void
   onTheme: (theme: ThemeChoice) => void
   onReminders: (reminders: { morning: boolean; afternoon: boolean }) => void
   onGraph: (focus: string | null) => void
@@ -99,6 +101,7 @@ export function MainView(props: {
         onForget={props.onForget}
         onRetry={props.onRetry}
         onShowSetup={props.onShowSetup}
+        onTour={props.onTour}
         onTheme={props.onTheme}
         onReminders={props.onReminders}
       />
@@ -470,6 +473,7 @@ function SettingsView(props: {
   onForget: () => void
   onRetry: () => void
   onShowSetup: () => void
+  onTour: () => void
   onTheme: (theme: ThemeChoice) => void
   onReminders: (reminders: { morning: boolean; afternoon: boolean }) => void
 }) {
@@ -520,6 +524,16 @@ function SettingsView(props: {
           ))}
         </div>
       </section>
+      <SideBlocksSetting />
+      {props.session.state === 'ready' ? (
+        <section className="panel">
+          <h2>Getting started</h2>
+          <div className="button-row">
+            <button type="button" className="button-secondary" data-testid="take-tour" onClick={props.onTour}>Take the tour</button>
+            <button type="button" className="button-secondary" data-testid="show-setup" onClick={props.onShowSetup}>Show the steps</button>
+          </div>
+        </section>
+      ) : null}
       <LinkPreviewSetting />
       <section className="panel" data-testid="settings-meetings">
         <h2>Meetings</h2>
@@ -547,11 +561,6 @@ function SettingsView(props: {
         <p className="path" title={settingsFile}>{settingsFile}</p>
         <p className="muted">Settings live outside your folder. {storageStatus(props.session.state, props.session.settingsReadable)}.</p>
         {props.session.state === 'ready' ? <RebuildIndex /> : null}
-        {props.session.state === 'ready' ? (
-          <div className="button-row">
-            <button type="button" className="button-secondary" data-testid="show-setup" onClick={props.onShowSetup}>Show Getting started</button>
-          </div>
-        ) : null}
       </section>
       <section className="panel">
         <h2>Versions</h2>
@@ -746,6 +755,24 @@ function SyncPanel(props: { vaultPath: string | null }) {
 }
 
 /** One switch: whether a link alone on its line asks its site for a title and a picture. */
+function SideBlocksSetting() {
+  const mac = useSideBlock('mac')
+  const agents = useSideBlock('agents')
+  return (
+    <section className="panel" data-testid="settings-side">
+      <h2>Side panel</h2>
+      <label className="check-row">
+        <input type="checkbox" data-testid="side-mac" checked={mac} onChange={(event) => setSideBlock('mac', event.target.checked)} />
+        <span>This Mac: processor, disk and open agents</span>
+      </label>
+      <label className="check-row">
+        <input type="checkbox" data-testid="side-agents" checked={agents} onChange={(event) => setSideBlock('agents', event.target.checked)} />
+        <span>Agents at work</span>
+      </label>
+    </section>
+  )
+}
+
 function LinkPreviewSetting() {
   const [on, setOn] = useState(linkPreviewsOn())
   return (

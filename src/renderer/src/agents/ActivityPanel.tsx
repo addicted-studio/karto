@@ -2,14 +2,17 @@ import type { ActivityCard } from '../../../shared/runs'
 import { ConnectionMark } from './marks'
 import { MachinePanel } from './MachinePanel'
 import { PocketPanel } from './PocketPanel'
+import { useSideBlock } from '../shell/side-blocks'
 
 export function ActivityPanel(props: { cards: ActivityCard[]; vaultPath: string | null; onOpenNote: (relativePath: string) => void }) {
   // An agent with nothing to do has nothing to say here: only work, a question or a stop is shown.
-  const shown = props.cards.filter((card) => card.tone !== 'idle' || card.detail !== null)
+  const macShown = useSideBlock('mac')
+  const agentsShown = useSideBlock('agents')
+  const shown = agentsShown ? props.cards.filter((card) => card.tone !== 'idle' || card.detail !== null) : []
   return (
     <aside data-region="activity" className="activity">
       <PocketPanel vaultPath={props.vaultPath} onOpenNote={props.onOpenNote} />
-      <MachinePanel />
+      {macShown ? <MachinePanel /> : null}
       {shown.length > 0 ? <h2 className="activity-title">Agents at work</h2> : null}
       {shown.length > 0 ? (
         <ul className="activity-list">

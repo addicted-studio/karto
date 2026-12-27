@@ -6,6 +6,7 @@ import type { DirectoryResult, NoteResult, MenuAction, RecentNotesResult, Search
 import type { MutationResult, WorkspaceSnapshot } from '../../shared/workspace'
 import { ActivityPanel } from './agents/ActivityPanel'
 import { ActivityProvider, useActivity } from './agents/activity-context'
+import { Tour, tourSeen } from './shell/Tour'
 import { Sidebar } from './shell/Sidebar'
 import { NewNoteDialog } from './shell/NewNoteDialog'
 import { CaptureBox } from './capture/CaptureBox'
@@ -96,6 +97,14 @@ export function App() {
       return !hidden
     })
   }
+  // The tour comes up once, right after a person opens their first folder; Settings brings it back.
+  const [touring, setTouring] = useState(false)
+  const folderState = useRef<string | null>(null)
+  useEffect(() => {
+    const before = folderState.current
+    folderState.current = session?.state ?? null
+    if (before === 'none' && session?.state === 'ready' && !session.onboardingDone && !tourSeen()) setTouring(true)
+  }, [session])
   const [projectsFiles, setProjectsFiles] = useState<ProjectsFilesResult>({ ok: false, files: {}, rights: {} })
   const refreshProjects = async (): Promise<void> => {
     const expected = vaultPathRef.current
@@ -1083,6 +1092,11 @@ export function App() {
           onGraph={(focus) => void show({ kind: 'graph', focus })}
           onReminders={(reminders) => void window.flow?.setReminders(reminders).then(setSession).catch(() => undefined)}
           onTheme={(theme) => void window.flow?.setTheme(theme).then(setSession).catch(() => undefined)}
+          onTour={() => {
+            if (sideHidden) toggleSide()
+            setPeek(null)
+            void show({ kind: 'home' }).then(() => setTouring(true))
+          }}
           onShowSetup={() => void window.flow?.resetOnboarding().then((next) => {
             setSession(next)
             void show({ kind: 'home' })
@@ -1193,6 +1207,7 @@ export function App() {
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="1.7" y="2.7" width="12.6" height="10.6" rx="2.2" /><path d="M10 3v10" />{sideHidden ? null : <rect x="10.6" y="3.4" width="3" height="9.2" rx="1" fill="currentColor" stroke="none" opacity="0.45" />}</svg>
         </button>
       )}
+      {touring && !capturing && !switcher && !newNote && !aboutOpen && !closePrompt ? <Tour onClose={() => setTouring(false)} /> : null}
       {aboutOpen ? <AboutDialog versions={versions} onClose={() => setAboutOpen(false)} /> : null}
       {closePrompt ? (
         <ClosePromptDialog
