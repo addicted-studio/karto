@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Built into the window by Vite, so listed under devDependencies
-const BUNDLED = ['@fontsource-variable/inter', 'katex', 'mermaid', 'pdfjs-dist']
+const BUNDLED = ['@fontsource-variable/golos-text', '@fontsource-variable/piazzolla', 'katex', 'mermaid', 'pdfjs-dist']
 // License files that lie beside parts of a package
 const PARTS = { 'pdfjs-dist': ['cmaps', 'standard_fonts', 'wasm', 'iccs'] }
 

@@ -24,9 +24,9 @@ import { holdDraft } from '../shell/unsaved'
 type NoteStatus = 'idle' | 'saving' | 'saved' | 'conflict' | 'restored'
 
 const noteHighlight = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: '1.85em', fontWeight: '650', lineHeight: '1.25' },
-  { tag: tags.heading2, fontSize: '1.45em', fontWeight: '650', lineHeight: '1.3' },
-  { tag: tags.heading3, fontSize: '1.2em', fontWeight: '650' },
+  { tag: tags.heading1, fontFamily: 'var(--font-display)', letterSpacing: '-0.005em', wordSpacing: '0.12em', fontSize: '1.85em', fontWeight: '600', lineHeight: '1.25' },
+  { tag: tags.heading2, fontFamily: 'var(--font-display)', letterSpacing: '-0.005em', wordSpacing: '0.12em', fontSize: '1.45em', fontWeight: '600', lineHeight: '1.3' },
+  { tag: tags.heading3, fontFamily: 'var(--font-display)', letterSpacing: '-0.005em', wordSpacing: '0.12em', fontSize: '1.2em', fontWeight: '600' },
   { tag: tags.strong, fontWeight: '650' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.monospace, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', backgroundColor: 'var(--code-bg)' },
