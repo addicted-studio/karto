@@ -1,3 +1,5 @@
+import { addItem, readPockets, writePockets } from '../domain/pocket'
+import { RULES_FILE } from '../shared/agent-rules'
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
@@ -176,7 +178,12 @@ export function registerAgentsIpc(settingsDirectory: string, notify: () => void)
     if (!folder) return { ok: false, message: 'Open a folder first' }
     if (typeof text !== 'string' || text.length > 100_000) return { ok: false, message: 'That could not be read' }
     const result = createRules(folder, text)
-    if (result.ok) notify()
+    if (result.ok) {
+      // At hand right away: from the pocket the rules can be dragged into any AI app. Without it they still work.
+      const pockets = readPockets(folder)
+      writePockets(folder, settingsDirectory, addItem(pockets, pockets.pockets[0]!.id, RULES_FILE).file)
+      notify()
+    }
     return result
   })
 

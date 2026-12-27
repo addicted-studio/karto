@@ -9,6 +9,8 @@ export const STARTER_RULES = `# How to work in my Karto
 
 This folder is my memory: projects, tasks, notes, decisions. A chat gets lost, so keep here what matters. I may not know how to organize things. Do it for me by these rules, and tell me in one line what you put where.
 
+You reach the folder through the Karto tools. If you do not have them, tell me to connect you: in Karto, Agents, Connect.
+
 ## Before you answer
 
 - Search my notes and open the project we are talking about. Do not guess what my notes can tell you
@@ -29,7 +31,7 @@ This folder is my memory: projects, tasks, notes, decisions. A chat gets lost, s
 - A project has a goal and takes several steps. A single errand is just a task
 - For a new project, ask me what result I want and by when. Then make the project, its main note and the first three to five tasks
 - When something is decided or changes, update the main note the same day
-- When I ask to set up my Karto, ask what I am busy with now, one question at a time, and make the projects from my answers
+- When I ask to set up my Karto, or send you this file with no question, ask what I am busy with now, one question at a time, and make the projects from my answers
 
 ## Tasks
 

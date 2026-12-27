@@ -25,7 +25,7 @@ export function setupSteps(input: SetupInput): SetupStep[] {
   return [
     { id: 'agent', title: 'Connect your AI apps', hint: 'They read your notes and work on your tasks', done: input.agentConnected },
     { id: 'rules', title: 'Set your rules', hint: 'Your agents will keep your projects, tasks and decisions in order', done: input.rulesWritten },
-    { id: 'task', title: 'Set up your first project', hint: 'Send this to your AI app. It will ask what you are busy with', done: input.taskCount > 0 },
+    { id: 'task', title: 'Set up your first project', hint: null, done: input.taskCount > 0 },
     { id: 'notes', title: 'Bring your notes', hint: null, done: input.folderReady && input.noteCount > 0 },
   ]
 }

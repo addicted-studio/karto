@@ -2980,6 +2980,7 @@ span.base-link:hover { text-decoration: underline; }
 .setup-step[data-done="true"] .setup-title { color: var(--muted); font-weight: 400; }
 .setup-hint { margin-top: 2px; }
 .setup-body { padding: 4px 0 18px 32px; }
+.setup .setup-body > .setup-hint { margin: -14px 0 0; color: var(--text); }
 .setup-app-name { flex: 1; }
 .setup-app-row .muted { margin: 0; }
 .setup-step:last-child { margin-bottom: -10px; }

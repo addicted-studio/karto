@@ -1,7 +1,26 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { RULES_FILE } from '../../../shared/agent-rules'
 import type { SetupStep } from '../../../domain/onboarding'
 import { ConnectApps, PhraseToSend, START_PHRASE, useAgents } from '../agents/connect'
 import { RulesEditor } from '../agents/RulesPanel'
+
+/** The rules lie in the pocket once they are written: one drag starts the agent. With no file there, a line to send. */
+function FirstProject() {
+  const [inPocket, setInPocket] = useState<boolean | null>(null)
+  useEffect(() => {
+    const look = (): void => void window.flow?.pocketList().then((result) => setInPocket(result.pockets.some((pocket) => pocket.items.some((item) => item.path === RULES_FILE && item.exists))))
+    look()
+    return window.flow?.onRunsChanged(look)
+  }, [])
+  if (inPocket === null) return null
+  if (inPocket) return <p className="setup-hint" data-testid="setup-drag">Drag {RULES_FILE} from Pocket into your AI app and send it</p>
+  return (
+    <>
+      <p className="setup-hint">Send this to your AI app</p>
+      <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
+    </>
+  )
+}
 
 /**
  * Getting started, on Home: each step is done right here. The first one not done is open; a click on a title
@@ -61,7 +80,7 @@ export function SetupChecklist(props: {
       }} />
     ),
     task: (
-      <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
+      <FirstProject />
     ),
   }
   return (

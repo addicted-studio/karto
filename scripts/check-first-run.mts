@@ -68,8 +68,8 @@ try {
   if (!(await call('vault_read', { path: 'AGENTS.md' })).includes('photographer')) throw new Error('The rules did not reach the agent')
   console.log(await call('propose_note', { path: 'Ideas/First.md', content: '# First\n', reason: 'The first note' }))
   if (!existsSync(join(home, 'Karto/Ideas/First.md'))) throw new Error('The note was not written')
-  await page.getByTestId('setup-phrase').waitFor()
-  await page.getByTestId('setup-phrase').scrollIntoViewIfNeeded()
+  await page.getByTestId('setup-drag').waitFor()
+  await page.locator('[data-testid="pocket-item"][data-name^="AGENTS"]').waitFor()
   await shot('first-project')
   const made = JSON.parse(await call('project_create', { name: 'Photo book', overview: 'Goal: a printed book of forty photos by spring\n\n## Decisions\n\n- Square format' })) as { project_id: string }
   for (const title of ['Choose forty photos', 'Ask two printers for prices', 'Lay out the first ten pages']) await call('task_create', { title, project_id: made.project_id })
