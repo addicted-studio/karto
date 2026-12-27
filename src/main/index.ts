@@ -7,7 +7,7 @@ import { interruptRun } from '../agents/run-flow'
 import { closePrompt } from '../domain/lifecycle'
 import { IPC, type CloseChoice, type ClosePrompt } from '../shared/ipc'
 import { FLOW_VERSION } from '../shared/version'
-import { readLocalSettings, resolveSettingsDirectory, type ThemeChoice } from '../storage/settings'
+import { isKeepFree, readLocalSettings, resolveSettingsDirectory, type ThemeChoice, writeKeepFree } from '../storage/settings'
 import { reminderDue } from '../domain/capture'
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol'
 import { findActiveWork, type ActiveWorkHit } from './active-work'
@@ -193,7 +193,13 @@ function registerVaultIpc(controller: VaultController): void {
   ipcMain.handle(IPC.chooseBackupFolder, () => controller.chooseBackupFolder())
   ipcMain.handle(IPC.clearBackupFolder, () => controller.clearBackupFolder())
   // "This Mac" beside the chat: sampled while the panel asks, never on a timer of its own.
-  ipcMain.handle(IPC.machineSnapshot, () => sampleMachine(readLocalSettings(settingsDirectory).settings.vaultPath ?? homedir()))
+  ipcMain.handle(IPC.machineSnapshot, async () => {
+    const { vaultPath, keepFree } = readLocalSettings(settingsDirectory).settings
+    return { ...await sampleMachine(vaultPath ?? homedir()), keepFree }
+  })
+  ipcMain.handle(IPC.setKeepFree, (_event, share: unknown) => {
+    if (isKeepFree(share)) writeKeepFree(settingsDirectory, share)
+  })
   ipcMain.handle(IPC.stopBuilds, () => stopBuilds(readLocalSettings(settingsDirectory).settings.vaultPath ?? homedir()))
   ipcMain.handle(IPC.writeAgentGuide, async () => {
     const written = await controller.writeAgentGuide()

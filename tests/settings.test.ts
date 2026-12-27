@@ -17,9 +17,9 @@ describe('local settings', () => {
     const root = temporary()
     const vault = join(root, 'notes')
     const support = join(root, 'support')
-    writeLocalSettings(support, { schema: 1, vaultPath: vault, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false })
+    writeLocalSettings(support, { schema: 1, vaultPath: vault, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 })
     expect(readLocalSettings(support)).toEqual({
-      settings: { schema: 1, vaultPath: vault, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false },
+      settings: { schema: 1, vaultPath: vault, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 },
       readable: true,
     })
     expect(readFileSync(settingsFilePath(support), 'utf8')).toContain(vault)
@@ -31,7 +31,7 @@ describe('local settings', () => {
     writeFileSync(settingsFilePath(support), JSON.stringify({ schema: 1, vaultPath: '/tmp/vault', onboardingDone: true }), 'utf8')
     expect(readLocalSettings(support).settings.theme).toBe('system')
     expect(writeTheme(support, 'dark')?.theme).toBe('dark')
-    expect(readLocalSettings(support).settings).toEqual({ schema: 1, vaultPath: '/tmp/vault', onboardingDone: true, theme: 'dark', morningReminder: true, afternoonReminder: false })
+    expect(readLocalSettings(support).settings).toEqual({ schema: 1, vaultPath: '/tmp/vault', onboardingDone: true, theme: 'dark', morningReminder: true, afternoonReminder: false, keepFree: 10 })
     // Changing the folder keeps the theme; a value that is not a theme makes the file unreadable rather than guessed.
     expect(writeVaultPath(support, '/tmp/other').theme).toBe('dark')
     writeFileSync(settingsFilePath(support), JSON.stringify({ schema: 1, vaultPath: '/tmp/vault', theme: 'sepia' }), 'utf8')
@@ -41,14 +41,14 @@ describe('local settings', () => {
   it('treats a missing file as no folder and a broken file as unreadable', () => {
     const support = temporary()
     expect(readLocalSettings(support)).toEqual({
-      settings: { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false },
+      settings: { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 },
       readable: true,
     })
     writeFileSync(settingsFilePath(support), '{', 'utf8')
     expect(readLocalSettings(support).readable).toBe(false)
     writeFileSync(settingsFilePath(support), JSON.stringify({ schema: 2, vaultPath: '/tmp/vault' }), 'utf8')
     expect(readLocalSettings(support)).toEqual({
-      settings: { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false },
+      settings: { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 },
       readable: false,
     })
   })

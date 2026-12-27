@@ -82,13 +82,13 @@ async function main(): Promise<void> {
 
     // Stopping Bo does not stop Ada.
     await page.getByTestId('interrupt-run').filter({ hasText: 'Stop' }).click()
-    await card(page, 'Bo').filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+    await card(page, 'Bo').filter({ hasText: 'Working' }).waitFor({ state: 'detached', timeout: 15_000 })
     await new Promise((resolve) => setTimeout(resolve, 300))
     if (!(await card(page, 'Ada').innerText()).includes('Working')) throw new Error('Stopping Bo stopped Ada too.')
 
     // Ada finishes and picks up the queued task on her own.
     writeControl(control, 'complete')
-    await card(page, 'Ada').filter({ hasText: 'Idle' }).waitFor({ timeout: 20_000 })
+    await card(page, 'Ada').filter({ hasText: 'Working' }).waitFor({ state: 'detached', timeout: 20_000 })
     await openTask(page, CRLF)
     await page.getByTestId('start-run').waitFor({ timeout: 15_000 })
     if (await page.getByTestId('run-queued').count() > 0) throw new Error('The queued task never left the queue.')

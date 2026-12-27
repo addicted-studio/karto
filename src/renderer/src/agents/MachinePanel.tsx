@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MachineSession, MachineSnapshot, SeenProcess } from '../../../shared/machine'
+import { KEEP_FREE_CHOICES, type MachineSession, type MachineView, type SeenProcess } from '../../../shared/machine'
 import { BrandMark, type BrandId } from './brand-marks'
 
 const POLL_MS = 3_000
@@ -9,7 +9,7 @@ const AWAY_POLL_MS = 30_000
 
 /** The Mac beside the chat: the processor, the disk, each agent session and what it has running, the game. */
 export function MachinePanel() {
-  const [snapshot, setSnapshot] = useState<MachineSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<MachineView | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -84,6 +84,11 @@ export function MachinePanel() {
       setConfirming(false)
     }
   }
+  const diskShort = snapshot.disk ? snapshot.disk.totalBytes * snapshot.keepFree / 100 - snapshot.disk.freeBytes : 0
+  const keep = async (share: number): Promise<void> => {
+    setSnapshot({ ...snapshot, keepFree: share })
+    await window.flow?.setKeepFree(share)
+  }
   return (
     <section className="machine" data-testid="machine">
       <h2 className="activity-title">This Mac</h2>
@@ -96,9 +101,17 @@ export function MachinePanel() {
         {snapshot.disk ? (
           <div className="machine-gauge" data-testid="machine-disk">
             <span className="machine-gauge-label">Disk</span>
-            <span className="machine-bar" data-hot={snapshot.disk.freeBytes < 10 * 1024 ** 3 ? 'true' : undefined}><span style={{ width: `${Math.round((1 - snapshot.disk.freeBytes / Math.max(1, snapshot.disk.totalBytes)) * 100)}%` }} /></span>
+            <span className="machine-bar" data-hot={diskShort > 0 || snapshot.disk.freeBytes < 10 * 1024 ** 3 ? 'true' : undefined}><span style={{ width: `${Math.round((1 - snapshot.disk.freeBytes / Math.max(1, snapshot.disk.totalBytes)) * 100)}%` }} /></span>
             <span className="machine-gauge-value">{gb(snapshot.disk.freeBytes)} free</span>
           </div>
+        ) : null}
+        {snapshot.disk ? (
+          <label className="machine-keep" data-testid="machine-keep" title="Agents clean up after themselves to keep this much of the disk free">
+            <span>Keep free{diskShort > 0 ? <>, <strong>{gb(diskShort)} short</strong></> : null}</span>
+            <select value={snapshot.keepFree} onChange={(event) => void keep(Number(event.target.value))}>
+              {KEEP_FREE_CHOICES.map((share) => <option key={share} value={share}>{share === 0 ? 'Off' : `${share}%, ${gb(snapshot.disk!.totalBytes * share / 100)}`}</option>)}
+            </select>
+          </label>
         ) : null}
       </div>
       <button type="button" className="machine-summary" data-testid="machine-summary" aria-expanded={open} title={open ? 'Hide what is running' : 'Show what is running'} onClick={toggleOpen}>
@@ -109,7 +122,7 @@ export function MachinePanel() {
           </span>
         ) : null}
         <span className="machine-summary-text">
-          {snapshot.sessions.length} agent{snapshot.sessions.length === 1 ? '' : 's'}{active.length > 0 ? ` · ${active.length} working` : ''}
+          {snapshot.sessions.length === 0 ? 'No agents open' : `${snapshot.sessions.length} agent${snapshot.sessions.length === 1 ? '' : 's'} open${active.length > 0 ? `, ${active.length} working` : ''}`}
         </span>
         <span className="machine-chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>

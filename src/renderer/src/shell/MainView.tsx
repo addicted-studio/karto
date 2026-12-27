@@ -456,10 +456,10 @@ function FolderView(props: {
   )
 }
 
-const THEME_OPTIONS: Array<{ id: ThemeChoice; label: string; emoji: string }> = [
-  { id: 'system', label: 'System', emoji: '💻' },
-  { id: 'light', label: 'Light', emoji: '☀️' },
-  { id: 'dark', label: 'Dark', emoji: '🌙' },
+const THEME_OPTIONS: Array<{ id: ThemeChoice; label: string }> = [
+  { id: 'system', label: 'System' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
 ]
 
 function SettingsView(props: {
@@ -515,7 +515,7 @@ function SettingsView(props: {
               aria-pressed={props.session.theme === option.id}
               onClick={() => props.onTheme(option.id)}
             >
-              <span aria-hidden="true">{option.emoji}</span> {option.label}
+              {option.label}
             </button>
           ))}
         </div>

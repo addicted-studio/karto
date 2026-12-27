@@ -96,7 +96,7 @@ async function main(): Promise<void> {
     await capture(app, page, 'grok-attach-1280x800.png')
     await page.getByTestId('attach-result-save').click()
     await page.locator('.pill-status').filter({ hasText: 'Review' }).waitFor({ timeout: 15_000 })
-    await card.filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+    await card.waitFor({ state: 'detached', timeout: 15_000 })
     if (received.length !== 1) throw new Error('Attaching the result sent the task again.')
     console.log('stage 7 e2e ok')
   } finally {

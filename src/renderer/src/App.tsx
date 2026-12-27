@@ -29,7 +29,7 @@ import { recentKey, selectionLabel } from './shell/tab-label'
 import { useTabs } from './shell/use-tabs'
 import type { ClosePrompt } from '../../shared/ipc'
 import { ALL_BOARD_ID } from '../../shared/tasks'
-import { useWorkspaceActions, WorkspaceProvider } from './tasks/context'
+import { WorkspaceProvider } from './tasks/context'
 import { findPage, type PageNode } from '../../domain/pages'
 import type { PageView } from './editor/NoteScreen'
 
@@ -1211,8 +1211,7 @@ export function App() {
 
 function ActivityRegion(props: { vaultPath: string | null; onOpenNote: (relativePath: string) => void }) {
   const activity = useActivity()
-  const workspace = useWorkspaceActions()
-  return <ActivityPanel cards={activity.snapshot.cards} hasHelpers={(workspace.snapshot?.helpers.length ?? 0) > 0} vaultPath={props.vaultPath} onOpenNote={props.onOpenNote} />
+  return <ActivityPanel cards={activity.snapshot.cards} vaultPath={props.vaultPath} onOpenNote={props.onOpenNote} />
 }
 
 const TABS_KEY = 'karto.tabs'

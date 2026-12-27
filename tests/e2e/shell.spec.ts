@@ -110,7 +110,7 @@ async function main(): Promise<void> {
     app = null
     page = null
 
-    writeLocalSettings(support, { schema: 1, vaultPath: missing, onboardingDone: true, theme: 'system', morningReminder: true, afternoonReminder: false })
+    writeLocalSettings(support, { schema: 1, vaultPath: missing, onboardingDone: true, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 })
     const missingApp = await launch({ FLOW_SETTINGS_DIR: support })
     app = missingApp.app
     page = missingApp.page
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
     app = null
     page = null
 
-    writeLocalSettings(support, { schema: 1, vaultPath: denied, onboardingDone: true, theme: 'system', morningReminder: true, afternoonReminder: false })
+    writeLocalSettings(support, { schema: 1, vaultPath: denied, onboardingDone: true, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: 10 })
     const deniedApp = await launch({ FLOW_SETTINGS_DIR: support })
     app = deniedApp.app
     page = deniedApp.page

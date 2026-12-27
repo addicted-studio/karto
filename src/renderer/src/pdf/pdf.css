@@ -3,7 +3,7 @@
 .app[data-tabs="true"] .main:has([data-testid="pdf"]) { padding-top: 0; }
 .pdf-screen { flex: 1; min-height: 0; display: flex; }
 .pdf { flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; }
-.pdf-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.pdf-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 16px; border-bottom: 1px solid var(--border); font-size: var(--size-text); color: var(--muted); }
 .pdf[data-whole] .pdf-bar { padding: 4px 24px; }
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; }
 .pdf-title .page-crumbs { margin: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
@@ -14,12 +14,12 @@
 .pdf-page input { height: 26px; padding: 0 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; text-align: center; }
 .pdf-zoom { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .pdf-zoom > span { min-width: 42px; text-align: center; }
-.pdf-button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.pdf-button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: var(--size-text); cursor: pointer; }
 .pdf-button:hover:not(:disabled) { background: var(--nav-hover); color: var(--text); }
 .pdf-button[aria-pressed="true"] { color: var(--text); }
 .pdf-button:disabled { color: var(--line-strong); cursor: default; }
 .pdf-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pdf-find { display: flex; align-items: center; gap: 4px; padding: 6px 24px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+.pdf-find { display: flex; align-items: center; gap: 4px; padding: 6px 24px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: var(--size-text); }
 .pdf-find input { flex: 1; min-width: 0; height: 26px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; }
 .pdf-found { padding: 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pdf-body { position: relative; flex: 1; min-height: 0; background: var(--well); }

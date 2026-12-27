@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from '
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { errorCode } from '../domain/fs-error'
+import { KEEP_FREE_CHOICES, KEEP_FREE_DEFAULT } from '../shared/machine'
 import { appSupportRoot } from './paths'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
@@ -22,9 +23,15 @@ export interface LocalSettings {
   /** The morning "tasks for today" notice (on by default) and the afternoon "still open" one (off). */
   morningReminder: boolean
   afternoonReminder: boolean
+  /** The share of the disk agents keep free, in percent; 0 is off. */
+  keepFree: number
 }
 
-const EMPTY_SETTINGS: LocalSettings = { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false }
+export function isKeepFree(value: unknown): value is number {
+  return (KEEP_FREE_CHOICES as readonly unknown[]).includes(value)
+}
+
+const EMPTY_SETTINGS: LocalSettings = { schema: 1, vaultPath: null, onboardingDone: false, theme: 'system', morningReminder: true, afternoonReminder: false, keepFree: KEEP_FREE_DEFAULT }
 
 export function settingsFilePath(directory: string): string {
   return join(directory, 'settings.json')
@@ -62,6 +69,7 @@ export function readLocalSettings(directory: string): { settings: LocalSettings;
         theme: isThemeChoice(parsed.theme) ? parsed.theme : 'system',
         morningReminder: parsed.morningReminder !== false,
         afternoonReminder: parsed.afternoonReminder === true,
+        keepFree: isKeepFree(parsed.keepFree) ? parsed.keepFree : KEEP_FREE_DEFAULT,
       },
       readable: true,
     }
@@ -75,7 +83,7 @@ export function writeLocalSettings(directory: string, settings: LocalSettings): 
   const target = settingsFilePath(directory)
   const temporary = join(directory, `.settings.${randomBytes(8).toString('hex')}.tmp`)
   const body = `${JSON.stringify(
-    { schema: 1, vaultPath: settings.vaultPath, onboardingDone: settings.onboardingDone === true, theme: isThemeChoice(settings.theme) ? settings.theme : 'system', morningReminder: settings.morningReminder !== false, afternoonReminder: settings.afternoonReminder === true },
+    { schema: 1, vaultPath: settings.vaultPath, onboardingDone: settings.onboardingDone === true, theme: isThemeChoice(settings.theme) ? settings.theme : 'system', morningReminder: settings.morningReminder !== false, afternoonReminder: settings.afternoonReminder === true, keepFree: isKeepFree(settings.keepFree) ? settings.keepFree : KEEP_FREE_DEFAULT },
     null,
     2,
   )}\n`
@@ -92,7 +100,7 @@ export function writeLocalSettings(directory: string, settings: LocalSettings): 
   }
 }
 
-function isLocalSettings(value: unknown): value is LocalSettings & { onboardingDone?: boolean; theme?: unknown; morningReminder?: unknown; afternoonReminder?: unknown } {
+function isLocalSettings(value: unknown): value is LocalSettings & { onboardingDone?: boolean; theme?: unknown; morningReminder?: unknown; afternoonReminder?: unknown; keepFree?: unknown } {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
   if (record.schema !== 1) return false
@@ -113,6 +121,7 @@ export function writeVaultPath(directory: string, vaultPath: string | null): Loc
     theme: current.readable ? current.settings.theme : 'system',
     morningReminder: current.readable ? current.settings.morningReminder : true,
     afternoonReminder: current.readable ? current.settings.afternoonReminder : false,
+    keepFree: current.readable ? current.settings.keepFree : KEEP_FREE_DEFAULT,
   }
   writeLocalSettings(directory, settings)
   return settings
@@ -124,6 +133,11 @@ export function writeReminders(directory: string, reminders: { morning: boolean;
   const settings: LocalSettings = { ...current.settings, morningReminder: reminders.morning, afternoonReminder: reminders.afternoon }
   writeLocalSettings(directory, settings)
   return settings
+}
+
+export function writeKeepFree(directory: string, keepFree: number): void {
+  const current = readLocalSettings(directory)
+  if (current.readable) writeLocalSettings(directory, { ...current.settings, keepFree })
 }
 
 export function writeTheme(directory: string, theme: ThemeChoice): LocalSettings | null {

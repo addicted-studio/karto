@@ -23,7 +23,7 @@ export function buildActivity(input: {
     const progress = planProgress(shown?.plan ?? [])
     const taskId = shown?.taskId ?? null
     let detail: string | null = null
-    if (!shown && latest && (latest.status === 'failed' || latest.status === 'interrupted' || latest.status === 'cancelled')) {
+    if (!shown && latest && (latest.status === 'failed' || latest.status === 'interrupted')) {
       detail = latest.errorMessage ?? 'The last run did not finish'
     }
     if (shown?.status === 'delivered') {

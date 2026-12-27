@@ -3,36 +3,26 @@ import { ConnectionMark } from './marks'
 import { MachinePanel } from './MachinePanel'
 import { PocketPanel } from './PocketPanel'
 
-export function ActivityPanel(props: { cards: ActivityCard[]; hasHelpers: boolean; vaultPath: string | null; onOpenNote: (relativePath: string) => void }) {
+export function ActivityPanel(props: { cards: ActivityCard[]; vaultPath: string | null; onOpenNote: (relativePath: string) => void }) {
+  // An agent with nothing to do has nothing to say here: only work, a question or a stop is shown.
+  const shown = props.cards.filter((card) => card.tone !== 'idle' || card.detail !== null)
   return (
     <aside data-region="activity" className="activity">
       <PocketPanel vaultPath={props.vaultPath} onOpenNote={props.onOpenNote} />
       <MachinePanel />
-      {props.hasHelpers ? <h2 className="activity-title">Agent activity</h2> : null}
-      {props.hasHelpers ? (
+      {shown.length > 0 ? <h2 className="activity-title">Agents at work</h2> : null}
+      {shown.length > 0 ? (
         <ul className="activity-list">
-          {props.cards.map((card) => (
+          {shown.map((card) => (
             <li key={card.helperId} className="activity-card" data-testid="activity-card" data-helper={card.name} data-tone={card.tone}>
               <div className="activity-card-top">
                 <ConnectionMark kind={card.connection} size={18} />
                 <span className="activity-name">{card.name}</span>
-                <span className={`pill activity-pill pill-${pillTone(card.tone)}`} data-testid="activity-status">{card.label}</span>
+                <span className="activity-state" data-testid="activity-status">{card.tone === 'idle' ? 'Stopped' : card.label}</span>
               </div>
-              <p className="activity-task">{card.taskTitle ?? 'No active task'}</p>
+              {card.taskTitle ? <p className="activity-task">{card.taskTitle}</p> : null}
+              {card.stepsTotal > 0 && !card.unobserved ? <p className="activity-step">Step {Math.min(card.stepsDone + 1, card.stepsTotal)} of {card.stepsTotal}{card.stepText ? `: ${card.stepText}` : ''}</p> : null}
               {card.detail ? <p className="activity-detail">{card.detail}</p> : null}
-              <div
-                className="activity-track"
-                data-indeterminate={card.indeterminate ? 'true' : 'false'}
-                aria-hidden={card.tone === 'idle' || card.tone === 'unknown' ? true : undefined}
-              >
-                <span style={{ width: trackWidth(card) }} />
-                {(card.tone === 'working' || card.tone === 'waiting') && !card.unobserved ? (
-                  <span className="activity-track-logo" style={{ left: trackWidth(card) }}>
-                    <ConnectionMark kind={card.connection} size={14} />
-                  </span>
-                ) : null}
-              </div>
-              {card.stepText && card.tone !== 'idle' ? <p className="activity-step">{card.stepText}</p> : null}
             </li>
           ))}
         </ul>
@@ -47,10 +37,4 @@ export function pillTone(tone: ActivityCard['tone']): string {
   if (tone === 'waiting') return 'warn'
   if (tone === 'unknown') return 'danger'
   return 'neutral'
-}
-
-function trackWidth(card: ActivityCard): string {
-  if (card.unobserved || (card.tone !== 'working' && card.tone !== 'waiting')) return '0%'
-  if (card.indeterminate || card.stepsTotal === 0) return '35%'
-  return `${Math.round((card.stepsDone / card.stepsTotal) * 100)}%`
 }

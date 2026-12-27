@@ -36,7 +36,7 @@ async function main(): Promise<void> {
     await page.getByTestId('machine-cpu').filter({ hasText: '% busy' }).waitFor({ timeout: 10_000 })
     await page.getByTestId('machine-disk').filter({ hasText: 'GB free' }).waitFor({ timeout: 10_000 })
     const summary = await page.getByTestId('machine-summary').innerText()
-    if (!/\d+ agents?/.test(summary)) throw new Error(`The summary line is off: ${summary}`)
+    if (!/\d+ agents? open|No agents open/.test(summary)) throw new Error(`The summary line is off: ${summary}`)
     // The panel keeps sampling: a second sample arrives within a few seconds.
     const first = await page.getByTestId('machine-cpu').innerText()
     await page.waitForTimeout(3_500)

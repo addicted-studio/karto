@@ -66,10 +66,10 @@ export function TodayScreen(props: { tick: number; onOpenTask: (taskId: string) 
       <section className="panel today-tasks" data-testid="today-tasks" data-count={items.length}>
         <div className="panel-heading">
           <h2>Your day</h2>
-          <span className="muted">{items.length === 0 ? 'nothing due' : `${items.length}`}</span>
+          {items.length > 0 ? <span className="muted">{items.length}</span> : null}
         </div>
         {notice ? <p className="banner" role="alert">{notice}</p> : null}
-        {items.length === 0 ? <p className="muted">Nothing overdue, due today, in progress or important</p> : null}
+        {items.length === 0 ? <p className="muted">Nothing for today</p> : null}
         <ul className="today-list">
           {items.map((item) => {
             const heading = item.reason !== lastReason
@@ -104,7 +104,7 @@ export function TodayScreen(props: { tick: number; onOpenTask: (taskId: string) 
       ) : null}
       <details className="panel today-note" data-testid="today-note">
         <summary className="today-note-summary">
-          <span>The day's note</span>
+          <h2>The day's note</h2>
           <button type="button" className="text-button" data-testid="today-open-note" onClick={(event) => { event.preventDefault(); void writeNote() }}>{notePath ? 'Open to write' : 'Start the note'}</button>
         </summary>
         {note?.ok && note.text !== null ? (

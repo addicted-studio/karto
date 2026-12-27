@@ -159,7 +159,7 @@ async function main(): Promise<void> {
     await page.getByTestId('close-cancel').click()
     await page.getByTestId('close-prompt').waitFor({ state: 'detached' })
     await page.getByTestId('interrupt-run').click()
-    await page.getByTestId('activity-status').filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+    await page.getByTestId('activity-status').filter({ hasText: /Working|Waiting|Unknown/ }).waitFor({ state: 'detached', timeout: 15_000 })
     console.log('stage 5 e2e ok')
   } catch (error) {
     if (page) {

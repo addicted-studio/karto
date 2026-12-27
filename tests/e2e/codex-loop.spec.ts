@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     })
     for (const size of sizes) await capture(app, page, size, `run-activity-${size.width}x${size.height}.png`)
     await page.getByTestId('interrupt-run').click()
-    await page.getByTestId('activity-status').filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+    await page.getByTestId('activity-status').filter({ hasText: /Working|Waiting|Unknown/ }).waitFor({ state: 'detached', timeout: 15_000 })
     await page.getByTestId('start-run').waitFor()
 
     writeControl(control, { loggedIn: true, mode: 'review' })
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     const review = page.getByTestId('review-diff')
     const showed = await review.waitFor({ timeout: 8_000 }).then(() => true, () => false)
     if (!showed) {
-      await page.getByTestId('activity-status').filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+      await page.getByTestId('activity-status').filter({ hasText: /Working|Waiting|Unknown/ }).waitFor({ state: 'detached', timeout: 15_000 })
       await page.getByTestId('start-run').click()
       try {
         await review.waitFor({ timeout: 15_000 })
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     await page.getByTestId('task-card').filter({ hasText: 'Research market opportunities' }).click()
     await page.getByTestId('peek-expand').click()
     await page.getByTestId('leave-run').click()
-    await page.getByTestId('activity-status').filter({ hasText: 'Idle' }).waitFor({ timeout: 15_000 })
+    await page.getByTestId('activity-status').filter({ hasText: /Working|Waiting|Unknown/ }).waitFor({ state: 'detached', timeout: 15_000 })
     if (readFileSync(join(vault, 'Notes', 'brief.md'), 'utf8') !== '# Brief\n\nStatus: ready\n') {
       throw new Error('Leaving the unknown run changed the accepted note.')
     }

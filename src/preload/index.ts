@@ -83,6 +83,7 @@ const bridge: FlowBridge = {
   chooseBackupFolder: () => ipcRenderer.invoke(IPC.chooseBackupFolder),
   clearBackupFolder: () => ipcRenderer.invoke(IPC.clearBackupFolder),
   machineSnapshot: () => ipcRenderer.invoke(IPC.machineSnapshot),
+  setKeepFree: (share) => ipcRenderer.invoke(IPC.setKeepFree, share),
   stopBuilds: () => ipcRenderer.invoke(IPC.stopBuilds),
   pocketList: () => ipcRenderer.invoke(IPC.pocketList),
   pocketAdd: (input) => ipcRenderer.invoke(IPC.pocketAdd, input),

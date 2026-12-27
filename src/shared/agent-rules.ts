@@ -45,6 +45,7 @@ You reach the folder through the Karto tools. If you do not have them, tell me t
 
 ## Before you finish
 
+- Clean up after yourself: delete the builds, test copies and downloads you made. disk_space shows how much of my disk I want free. Ask before you delete anything else
 - Save decisions and results to the project, and new work as tasks
 - Tell me the one next step
 

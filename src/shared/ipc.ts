@@ -5,7 +5,7 @@ import type { ProjectRight } from './project-rights'
 import type { HistoryEntry } from './workspace'
 import type { LinkPreview } from '../domain/link-preview'
 import type { PageNode } from '../domain/pages'
-import type { MachineSnapshot, StopBuildsResult } from './machine'
+import type { MachineView, StopBuildsResult } from './machine'
 import type { PocketOpenResult, PocketResult } from './pocket'
 import type { SyncPairingResult, SyncStatus } from './sync'
 import type { BaseDefinition, BaseLayout, BaseNote } from '../domain/bases'
@@ -557,7 +557,9 @@ export interface FlowBridge {
   setHistoryEnabled: (enabled: boolean) => Promise<BackupStatus>
   chooseBackupFolder: () => Promise<BackupStatus>
   clearBackupFolder: () => Promise<BackupStatus>
-  machineSnapshot: () => Promise<MachineSnapshot>
+  machineSnapshot: () => Promise<MachineView>
+  /** How much of the disk agents are to keep free, in percent. */
+  setKeepFree: (share: number) => Promise<void>
   stopBuilds: () => Promise<StopBuildsResult>
   pocketList: () => Promise<PocketResult>
   /** `beforeId` places what was dropped before that tile (null: last); left out, new files go last and the rest stay. `links` become notes in inbox/. */
@@ -811,6 +813,7 @@ export const IPC = {
   chooseBackupFolder: 'flow:choose-backup-folder',
   clearBackupFolder: 'flow:clear-backup-folder',
   machineSnapshot: 'flow:machine-snapshot',
+  setKeepFree: 'flow:set-keep-free',
   stopBuilds: 'flow:stop-builds',
   pocketList: 'flow:pocket-list',
   pocketAdd: 'flow:pocket-add',

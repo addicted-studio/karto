@@ -1,3 +1,4 @@
+import { writeKeepFree } from '../src/storage/settings'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -99,6 +100,14 @@ describe('Karto MCP server through the stdio bridge', () => {
     const ping = await call(client, 'karto_ping')
     expect(ping.json).toMatchObject({ helper: 'Ledger', client: 'Claude Code', zone: { folders: ['Notes'], projects: ['Acme'], mode: 'propose', meetings: false } })
     expect(findConnection(s.support, s.connectionId)?.verifiedAt).not.toBeNull()
+
+    // The disk is the Mac's, not the zone's: how much is free against what the user asked for in This Mac.
+    const disk = await call(client, 'disk_space')
+    expect(disk.json).toMatchObject({ keep_free_percent: 10 })
+    expect(disk.json?.to_clear_gb).toBe(Math.max(0, disk.json?.to_clear_gb))
+    expect(disk.json?.free_gb).toBeLessThanOrEqual(disk.json?.total_gb)
+    writeKeepFree(s.support, 0)
+    expect((await call(client, 'disk_space')).json).toMatchObject({ keep_free_percent: 0, to_clear_gb: 0 })
 
     const read = await call(client, 'vault_read', { path: 'Notes/plain.md' })
     expect(read.json?.text).toContain('A plain note.')
