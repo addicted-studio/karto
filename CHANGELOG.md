@@ -3,7 +3,7 @@
 ## 0.4.3 — 2026-12-28
 
 - **Universe.** Each project is an island with its name over it, in calmer colours. Names no longer cover each other, and notes with no links stand in rows under the map.
-- **Notes.** A heading that repeats the note's name is no longer shown twice. The file keeps it. Quotes draw with a line down their side.
+- **Notes.** A heading that repeats the note's name is no longer shown twice. The file keeps it. Quotes draw with a line down their side. A note without a title is called by its file name in search and Universe, not by its first section.
 - **The path** to a note, folder or file stands in one row with Back. The Forward arrow is gone, ⌘] still works.
 - **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
 - **This Mac.** One click on the agents line shows every open agent, the working ones first. Each one is called by the name of its chat, not by its folder.
