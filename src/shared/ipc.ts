@@ -700,6 +700,11 @@ export interface FlowBridge {
   onClosePrompt: (listener: (prompt: ClosePrompt) => void) => () => void
   respondClose: (id: string, choice: CloseChoice) => void
   onSessionChanged: (listener: () => void) => () => void
+  /** The version that is downloaded and waits for a restart, or null. */
+  readyUpdate: () => Promise<string | null>
+  onUpdateReady: (listener: (version: string) => void) => () => void
+  /** Resolves without a restart when an agent is still working. */
+  installUpdate: () => Promise<void>
 }
 
 export const IPC = {
@@ -867,4 +872,7 @@ export const IPC = {
   closePrompt: 'flow:close-prompt',
   respondClose: 'flow:respond-close',
   sessionChanged: 'flow:session-changed',
+  readyUpdate: 'flow:ready-update',
+  updateReady: 'flow:update-ready',
+  installUpdate: 'flow:install-update',
 } as const

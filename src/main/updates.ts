@@ -32,6 +32,19 @@ export function updateMenuItem(state: UpdateState): { label: string; enabled: bo
   return { label: 'Check for Updates…', enabled: true, action: 'check' }
 }
 
+/** What the window hears: a version, once, when it is downloaded. A later check does not make the notice blink. */
+export function readyNotice(tell: (version: string) => void): { take(state: UpdateState): void; current(): string | null } {
+  let version: string | null = null
+  return {
+    take(state) {
+      if (state.kind !== 'ready' || state.version === version) return
+      version = state.version
+      tell(version)
+    },
+    current: () => version,
+  }
+}
+
 export function createUpdates(updater: UpdaterLike, onState: (state: UpdateState) => void): Updates {
   updater.autoDownload = true
   updater.autoInstallOnAppQuit = true

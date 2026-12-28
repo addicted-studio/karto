@@ -23,7 +23,7 @@ The app is not sandboxed: it opens a folder the person picks and starts agent CL
 
 ## Updates
 
-The app reads `https://karto.my/updates/latest-mac.yml` 15 seconds after start, every six hours, and on Karto › Check for Updates. A newer version downloads in the background and installs when Karto quits. macOS accepts it only when it is signed by the same developer as the installed app.
+The app reads `https://karto.my/updates/latest-mac.yml` 15 seconds after start, every six hours, and on Karto › Check for Updates. A newer version downloads in the background and installs when Karto quits. Once it is downloaded, a notice in the sidebar offers Restart and links to the release page of that version, so publish the release with its notes. macOS accepts it only when it is signed by the same developer as the installed app.
 
 The builder uploads nothing. The files go into a GitHub release of this repository, tagged `v<version>`, and `karto.my/updates` and `karto.my/download` redirect there:
 

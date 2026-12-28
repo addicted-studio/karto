@@ -214,6 +214,13 @@ const bridge: FlowBridge = {
     ipcRenderer.on(IPC.sessionChanged, wrapped)
     return () => ipcRenderer.removeListener(IPC.sessionChanged, wrapped)
   },
+  readyUpdate: () => ipcRenderer.invoke(IPC.readyUpdate),
+  onUpdateReady: (listener) => {
+    const wrapped = (_event: unknown, version: string): void => listener(version)
+    ipcRenderer.on(IPC.updateReady, wrapped)
+    return () => ipcRenderer.removeListener(IPC.updateReady, wrapped)
+  },
+  installUpdate: () => ipcRenderer.invoke(IPC.installUpdate),
 }
 
 contextBridge.exposeInMainWorld('flow', bridge)

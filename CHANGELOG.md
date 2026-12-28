@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
+
 ## 0.4.2 — 2026-12-27
 
 - **Getting started.** Connect your AI apps, take a ready set of rules for them, start the first project and bring your notes, all from Home. The rules land in Pocket: drag the file into your AI app and it sets up the project with you.

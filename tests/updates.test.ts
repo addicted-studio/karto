@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { createUpdates, updateMenuItem, type UpdaterLike, type UpdateState } from '../src/main/updates'
-import { FLOW_VERSION } from '../src/shared/version'
+import { createUpdates, readyNotice, updateMenuItem, type UpdaterLike, type UpdateState } from '../src/main/updates'
+import { FLOW_VERSION, releaseNotesUrl } from '../src/shared/version'
 
 function setup(check: UpdaterLike['checkForUpdates']) {
   const updater = { autoDownload: false, autoInstallOnAppQuit: false, logger: console, checkForUpdates: vi.fn(check), quitAndInstall: vi.fn(), on: vi.fn() }
@@ -48,6 +48,21 @@ describe('updates', () => {
     expect(updateMenuItem({ kind: 'idle' })).toEqual({ label: 'Check for Updates…', enabled: true, action: 'check' })
     expect(updateMenuItem({ kind: 'checking' }).enabled).toBe(false)
     expect(updateMenuItem({ kind: 'ready', version: '0.5.0' }).action).toBe('install')
+  })
+
+  it('tells the window about a version once, and again only for a newer one', () => {
+    const tell = vi.fn()
+    const notice = readyNotice(tell)
+    notice.take({ kind: 'checking' })
+    notice.take({ kind: 'idle' })
+    expect(notice.current()).toBeNull()
+    for (const state of [{ kind: 'ready', version: '0.5.0' }, { kind: 'checking' }, { kind: 'ready', version: '0.5.0' }, { kind: 'ready', version: '0.5.1' }] as UpdateState[]) notice.take(state)
+    expect(tell.mock.calls).toEqual([['0.5.0'], ['0.5.1']])
+    expect(notice.current()).toBe('0.5.1')
+  })
+
+  it('links to the release page of the version', () => {
+    expect(releaseNotesUrl('0.5.0')).toBe('https://github.com/addicted-studio/karto/releases/tag/v0.5.0')
   })
 
   it('compares against the version the app shows', () => {

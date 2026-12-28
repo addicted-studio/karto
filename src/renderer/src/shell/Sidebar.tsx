@@ -1,5 +1,6 @@
 import { InfoTip } from './InfoTip'
 import { NavIcon } from './NavIcon'
+import { UpdateNotice } from './UpdateNotice'
 import { useEffect, useMemo, useState } from 'react'
 import { findPage, type PageNode } from '../../../domain/pages'
 import { PageTree } from './PageTree'
@@ -341,6 +342,7 @@ export function Sidebar(props: {
           ) : null}
         </nav>
       </div>
+      <UpdateNotice />
       <div className="sidebar-footer">
         <button type="button" className="nav-button" data-testid="nav-agents" aria-current={props.selection.kind === 'agents' ? 'page' : undefined} onClick={props.onAgents}>
           <NavIcon name="agents" />

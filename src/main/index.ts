@@ -17,7 +17,7 @@ import { execFile } from 'node:child_process'
 import { installAppMenu } from './menu'
 import { moduleDirectory } from './module-path'
 import { runSmoke } from './smoke'
-import { createUpdates, type Updates, type UpdateState } from './updates'
+import { createUpdates, readyNotice, type Updates, type UpdateState } from './updates'
 import { localIndexEngine } from '../indexer/engine'
 import { workerIndexEngine } from './index-client'
 import { createVaultController, type VaultController } from './vault-controller'
@@ -488,7 +488,15 @@ app.whenReady().then(() => {
   handleAssetProtocol(() => settingsDirectory)
   // Updates only in a signed, packaged Mac app: macOS refuses to replace an app from another developer.
   let updates: Updates | null = null
-  const updateRow = (state: UpdateState): void => installAppMenu(updates && { state, check: () => void checkForUpdates(), install: () => void installUpdate() })
+  const readyVersion = readyNotice((version) => {
+    for (const open of BrowserWindow.getAllWindows()) {
+      if (!open.isDestroyed()) open.webContents.send(IPC.updateReady, version)
+    }
+  })
+  const updateRow = (state: UpdateState): void => {
+    installAppMenu(updates && { state, check: () => void checkForUpdates(), install: () => void installUpdate() })
+    readyVersion.take(state)
+  }
   const installUpdate = async (): Promise<void> => {
     const work = findActiveWork(settingsDirectory)
     if (work) {
@@ -516,6 +524,8 @@ app.whenReady().then(() => {
       ? { type: 'info', message: 'Karto is up to date', detail: `Version ${FLOW_VERSION}`, buttons: ['OK'] }
       : { type: 'warning', message: 'Could not check for updates', detail: 'Check your connection and try again', buttons: ['OK'] })
   }
+  ipcMain.handle(IPC.readyUpdate, () => readyVersion.current())
+  ipcMain.handle(IPC.installUpdate, () => installUpdate())
   installAppMenu()
   if (process.platform === 'darwin' && app.isPackaged && !process.env.FLOW_E2E) {
     void import('electron-updater').then(({ default: electronUpdater }) => {
