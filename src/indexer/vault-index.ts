@@ -391,6 +391,7 @@ function isIndexablePath(relativePath: string): boolean {
   return !relativePath.split('/').some((part) => isSkippedDirectoryName(part) || part === '.karto-tmp')
 }
 
+/** The note's own `# Title`, else the file name. A `##` section is not the title of the note: agents leave the title out. */
 export function noteTitle(relativePath: string, text: string): string {
   const lines = text.split(/\r?\n/)
   let start = 0
@@ -399,8 +400,8 @@ export function noteTitle(relativePath: string, text: string): string {
     if (end > 0) start = end + 1
   }
   for (let index = start; index < lines.length; index += 1) {
-    const heading = /^(#{1,6})[ \t]+(.+)$/.exec(lines[index] ?? '')
-    if (heading?.[2]) return heading[2].trim()
+    const heading = /^#[ \t]+(.+)$/.exec(lines[index] ?? '')
+    if (heading?.[1]) return heading[1].trim()
   }
   const base = relativePath.split('/').pop() ?? relativePath
   return base.replace(/\.md$/i, '')
