@@ -2891,13 +2891,23 @@ span.base-link:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .nav-icon[data-whole], .nav-icon [data-move] { animation: none !important; } }
 .waiting-more { margin-top: 6px; }
 
-/* Back and Forward, at the top of the page beside the side bar: quiet until there is somewhere to go. */
+/* Back, at the top of the page beside the side bar: quiet until there is somewhere to go. Forward is ⌘] and the mouse. */
 .nav-history { position: fixed; top: 4px; left: 262px; z-index: 40; display: flex; gap: 2px; -webkit-app-region: no-drag; }
 .nav-history button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .nav-history button:hover:not(:disabled) { background: var(--nav); color: var(--text); }
 .nav-history button:disabled { color: var(--line-strong); cursor: default; }
 .nav-history button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app:not(.platform-mac) .main { padding-top: 36px; }
+
+/* The path stands beside Back. With tabs open their strip is there, and the path stays over the page. */
+.app:not([data-tabs="true"]) > .main { position: relative; }
+.app:not([data-tabs="true"]) > .main :is(.page-crumbs, .base-path, .note-crumb):not(.pdf-title *) { position: absolute; top: 4px; left: 40px; right: 16px; z-index: 36; height: 24px; margin: 0; overflow: hidden; font-size: var(--size-small); line-height: 24px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.app:not([data-tabs="true"]) > .main .page-crumbs { flex-wrap: nowrap; }
+.app:not([data-tabs="true"]) > .main :is(.base-path, .note-crumb) { padding-left: 5px; }
+.app:not([data-tabs="true"]) > .main .note-sheet { padding-top: 8px; }
+.app:not([data-tabs="true"]) > .main .page-crumbs .page-crumb:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app:not([data-tabs="true"]) > .main :is(.page-crumbs, .base-path, .note-crumb) button { pointer-events: auto; -webkit-app-region: no-drag; }
+.app[data-side="hidden"]:not([data-tabs="true"]) > .main :is(.page-crumbs, .base-path, .note-crumb) { right: 46px; }
 
 /* The path over a folder or a Base: each folder a quiet link back up. */
 .base-path .crumb-link { border: 0; background: none; color: inherit; font: inherit; padding: 1px 4px; margin: 0 -4px; border-radius: 5px; cursor: pointer; }
@@ -2915,7 +2925,7 @@ span.base-link:hover { text-decoration: underline; }
 .app > .sidebar { grid-column: 1; grid-row: 1; }
 .app > .main { grid-column: 2; grid-row: 1; }
 .app > .activity { grid-column: 3; grid-row: 1; }
-.tab-strip { grid-column: 2; grid-row: 1; align-self: start; position: relative; z-index: 35; min-width: 0; height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 72px; border-bottom: 1px solid var(--border); background: var(--bg); -webkit-app-region: drag; }
+.tab-strip { grid-column: 2; grid-row: 1; align-self: start; position: relative; z-index: 35; min-width: 0; height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 46px; border-bottom: 1px solid var(--border); background: var(--bg); -webkit-app-region: drag; }
 .app[data-side="hidden"] .tab-strip { padding-right: 46px; }
 .app[data-tabs="true"] .main { margin-top: 36px; padding-top: 14px; }
 .tab-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; }

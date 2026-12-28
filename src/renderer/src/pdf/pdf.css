@@ -62,3 +62,8 @@
 .pdfViewer .annotationLayer .linkAnnotation > a { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3px; }
 .pdfViewer .annotationLayer .linkAnnotation > a:hover { background: rgb(62 92 118 / 0.14); }
 .pdfViewer .textLayer.selecting ~ .annotationLayer section { pointer-events: none; }
+/* One row with Back, unless the tabs are there. */
+.app:not([data-tabs="true"]) .main:has([data-testid="pdf"]) { padding-top: 0; }
+.app:not([data-tabs="true"]) .main .pdf[data-whole] .pdf-bar { position: relative; z-index: 31; min-height: 34px; padding: 2px 24px 2px 40px; }
+.app[data-side="hidden"]:not([data-tabs="true"]) .main .pdf[data-whole] .pdf-bar { padding-right: 46px; }
+.app .pdf[data-whole] .pdf-bar :is(button, input) { -webkit-app-region: no-drag; }

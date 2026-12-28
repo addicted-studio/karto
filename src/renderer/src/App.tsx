@@ -939,9 +939,6 @@ export function App() {
         <button type="button" data-testid="nav-back" disabled={!historyAt.back} title="Back  ⌘[" aria-label="Back" onClick={() => travel(-1)}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
         </button>
-        <button type="button" data-testid="nav-forward" disabled={!historyAt.forward} title="Forward  ⌘]" aria-label="Forward" onClick={() => travel(1)}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-        </button>
       </nav>
       {tabs.tabs.length > 1 ? (
         <TabStrip
