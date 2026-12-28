@@ -13,6 +13,7 @@ describe('getting started', () => {
     const message = startMessage('/Users/someone/Karto')
     expect(message).toContain('AGENTS.md in /Users/someone/Karto')
     expect(message).toContain('If you have no Karto tools')
+    expect(message).toContain('Move it only after my yes')
     expect(message).toContain('Bring in what you already know')
     expect(message).toContain('leave out passwords and keys')
   })

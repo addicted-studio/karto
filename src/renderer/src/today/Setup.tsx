@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { STARTER_RULES } from '../../../shared/agent-rules'
 import { startMessage, type SetupStep } from '../../../domain/onboarding'
 import { ConnectApps, useAgents } from '../agents/connect'
+import { BringNotes } from './BringNotes'
 
 /**
  * Getting started, on Home: connect an app, give it one message, and the agent does the rest. Both steps are open
@@ -17,7 +18,6 @@ export function SetupChecklist(props: {
   onRefreshHome: () => void
 }) {
   const [note, setNote] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const agents = useAgents()
   const message = startMessage(props.folder)
@@ -35,30 +35,6 @@ export function SetupChecklist(props: {
     setTimeout(() => setCopied(false), 2000)
     await ensureRules()
   }
-  async function run(call: () => Promise<string | null>): Promise<void> {
-    setBusy(true)
-    setNote(null)
-    try {
-      const said = await call()
-      if (said === null) return
-      setNote(said)
-      props.onRefreshHome()
-    } finally {
-      setBusy(false)
-    }
-  }
-  const importNotion = (): Promise<void> => run(async () => {
-    const result = await window.flow!.importNotionExport()
-    if (result.code === 'cancelled') return null
-    if (!result.ok) return result.message ?? 'The export could not be imported'
-    return `${result.imported} ${result.imported === 1 ? 'file' : 'files'} now under Notion/${result.links > 0 ? `, ${result.links} ${result.links === 1 ? 'link' : 'links'} now point at them` : ''}${result.skipped > 0 ? `, ${result.skipped} skipped` : ''}`
-  })
-  const importChatGpt = (): Promise<void> => run(async () => {
-    const result = await window.flow!.importChatGptExport()
-    if (result.code === 'cancelled') return null
-    if (!result.ok) return result.message ?? 'The export could not be imported'
-    return `${result.imported} ${result.imported === 1 ? 'note' : 'notes'} now under ChatGPT/${result.skipped > 0 ? `, ${result.skipped} already there` : ''}`
-  })
   const bodies: Record<SetupStep['id'], ReactNode> = {
     agent: <ConnectApps agents={agents} onConnected={ensureRules} onMore={props.onOpenAgents} />,
     start: (
@@ -91,11 +67,9 @@ export function SetupChecklist(props: {
       </ol>
       <div className="setup-bring">
         <span>Already have notes?</span>
-        <button type="button" className="text-button" data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
-        <button type="button" className="text-button" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
-        <button type="button" className="text-button" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
+        <BringNotes onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} />
       </div>
-      {note ? <p className="setup-note" data-testid="setup-note">{note}</p> : null}
+      {note ? <p className="banner" role="alert">{note}</p> : null}
     </section>
   )
 }

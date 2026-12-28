@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **First run.** One button to start. Then two steps: connect your AI app and send it one message. The agent takes the rules from your folder, brings in what it already knows about you and asks about the rest.
+- **Moving in.** The agent asks where you kept notes before and offers to move them. Import from Notion and ChatGPT is also in Settings › Bring your notes.
 
 ## 0.4.2 — 2026-12-27
 

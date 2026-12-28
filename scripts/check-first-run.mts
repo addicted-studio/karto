@@ -90,6 +90,7 @@ try {
   await page.getByText('Choose forty photos').first().waitFor()
   await shot('project')
   await page.getByTestId('nav-settings').click()
+  await page.getByTestId('settings-bring').getByTestId('setup-notion').waitFor()
   await page.getByTestId('side-mac').scrollIntoViewIfNeeded()
   await shot('settings-side')
   await page.getByTestId('side-mac').click()

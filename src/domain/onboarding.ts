@@ -32,8 +32,9 @@ export function startMessage(folder: string): string {
 
 1. Read my rules with the Karto tools: AGENTS.md in ${folder}
 2. Bring in what you already know about me and my work: your memory, your own rules files, past projects and chats. Only copy, and leave out passwords and keys
-3. Ask me about what is missing, one question at a time, and make my projects and tasks
-4. Tell me what you brought and what you could not reach
+3. Tell me what you brought and what you could not reach
+4. Then ask where I kept notes and tasks until now, such as Notion, and if I want to move it all into Karto and work only here. Move it only after my yes
+5. Ask me about what is missing, one question at a time, and make my projects and tasks
 
 If you have no Karto tools, tell me to press Connect next to your name in Karto, restart you and send this again. If you can open files on this Mac, read the rules there meanwhile, but change nothing in the folder without the Karto tools`
 }

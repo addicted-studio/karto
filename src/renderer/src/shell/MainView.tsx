@@ -16,6 +16,7 @@ import { InboxScreen, TaskDetail } from '../tasks/TaskDetail'
 import { ReviewScreen } from '../tasks/ReviewScreen'
 import { NoteScreen, type PageView } from '../editor/NoteScreen'
 import { SetupChecklist } from '../today/Setup'
+import { BringNotes } from '../today/BringNotes'
 import type { SetupStep } from '../../../domain/onboarding'
 import { BaseScreen } from '../bases/BaseScreen'
 import { GraphScreen } from '../graph/GraphScreen'
@@ -103,6 +104,7 @@ export function MainView(props: {
         onRetry={props.onRetry}
         onShowSetup={props.onShowSetup}
         onTour={props.onTour}
+        onRefreshHome={props.onRefreshHome}
         onTheme={props.onTheme}
         onReminders={props.onReminders}
       />
@@ -469,6 +471,7 @@ function SettingsView(props: {
   onRetry: () => void
   onShowSetup: () => void
   onTour: () => void
+  onRefreshHome: () => void
   onTheme: (theme: ThemeChoice) => void
   onReminders: (reminders: { morning: boolean; afternoon: boolean }) => void
 }) {
@@ -527,6 +530,12 @@ function SettingsView(props: {
             <button type="button" className="button-secondary" data-testid="take-tour" onClick={props.onTour}>Take the tour</button>
             <button type="button" className="button-secondary" data-testid="show-setup" onClick={props.onShowSetup}>Show the steps</button>
           </div>
+        </section>
+      ) : null}
+      {props.session.state === 'ready' ? (
+        <section className="panel" data-testid="settings-bring">
+          <h2>Bring your notes</h2>
+          <div className="setup-bring"><BringNotes onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} /></div>
         </section>
       ) : null}
       <LinkPreviewSetting />
