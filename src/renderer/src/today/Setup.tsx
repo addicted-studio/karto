@@ -67,7 +67,7 @@ export function SetupChecklist(props: {
       </ol>
       <div className="setup-bring">
         <span>Already have notes?</span>
-        <BringNotes onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} />
+        <BringNotes look="text-button" onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} />
       </div>
       {note ? <p className="banner" role="alert">{note}</p> : null}
     </section>

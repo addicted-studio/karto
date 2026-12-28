@@ -535,7 +535,7 @@ function SettingsView(props: {
       {props.session.state === 'ready' ? (
         <section className="panel" data-testid="settings-bring">
           <h2>Bring your notes</h2>
-          <div className="setup-bring"><BringNotes onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} /></div>
+          <div className="button-row"><BringNotes look="button-secondary" onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} /></div>
         </section>
       ) : null}
       <LinkPreviewSetting />

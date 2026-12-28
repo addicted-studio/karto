@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /** The ways in for notes someone already has. In Getting started, and in Settings for later: an agent sends people there. */
-export function BringNotes(props: { onChoose: () => void; onRefreshHome: () => void }) {
+export function BringNotes(props: { look: 'text-button' | 'button-secondary'; onChoose: () => void; onRefreshHome: () => void }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function run(call: () => Promise<string | null>): Promise<void> {
@@ -30,9 +30,9 @@ export function BringNotes(props: { onChoose: () => void; onRefreshHome: () => v
   })
   return (
     <>
-      <button type="button" className="text-button" data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
-      <button type="button" className="text-button" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
-      <button type="button" className="text-button" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
+      <button type="button" className={props.look} data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
+      <button type="button" className={props.look} data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
+      <button type="button" className={props.look} data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
       {note ? <p className="setup-note" data-testid="setup-note">{note}</p> : null}
     </>
   )
