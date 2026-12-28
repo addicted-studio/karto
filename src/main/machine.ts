@@ -1,13 +1,15 @@
 /**
  * Gathers what `src/domain/machine.ts` reads: `ps` for the processes, `lsof` for the agents' folders,
+ * Claude Code's own list of running sessions for the names of their chats,
  * `simctl` for booted simulators (every thirty seconds, it is slow), `os.cpus()` for the processor and
  * `statfs` for the disk. One sample takes well under a second and runs only while the panel asks.
  */
 import { execFile } from 'node:child_process'
-import { statfs } from 'node:fs/promises'
-import { cpus } from 'node:os'
+import { readFile, statfs } from 'node:fs/promises'
+import { cpus, homedir } from 'node:os'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { assemble, classify, cpuBusy, parseBootedSimulators, parseLsofCwd, parsePs, stoppable, type MachineSnapshot } from '../domain/machine'
+import { assemble, classify, cpuBusy, parseBootedSimulators, parseLsofCwd, parsePs, parseSessionTitle, stoppable, type MachineSnapshot } from '../domain/machine'
 
 const run = promisify(execFile)
 
@@ -57,8 +59,19 @@ export async function sampleMachine(diskPath: string): Promise<MachineSnapshot> 
   } catch {
     disk = null
   }
-  const snapshot = assemble(seen, cwdByPid, simulators, cpu, disk, at)
+  const snapshot = assemble(seen, cwdByPid, simulators, cpu, disk, at, await chatTitles(seen))
   return { ...snapshot, message }
+}
+
+/** The names of the chats behind Claude Code's processes; a session without a file or a name is left out. */
+async function chatTitles(seen: ReadonlyArray<{ pid: number; name: string }>): Promise<Record<number, string>> {
+  const titles: Record<number, string> = {}
+  await Promise.all(seen.filter((process) => process.name === 'Claude Code').map(async ({ pid }) => {
+    const text = await readFile(join(homedir(), '.claude', 'sessions', `${pid}.json`), 'utf8').catch(() => null)
+    const title = text ? parseSessionTitle(text, pid) : null
+    if (title) titles[pid] = title
+  }))
+  return titles
 }
 
 export interface StopResult {

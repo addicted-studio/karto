@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assemble, classify, cpuBusy, parseBootedSimulators, parseLsofCwd, parsePs, projectFolder, stoppable } from '../src/domain/machine'
+import { assemble, classify, cpuBusy, parseBootedSimulators, parseLsofCwd, parsePs, parseSessionTitle, projectFolder, sessionLabel, stoppable } from '../src/domain/machine'
 
 const PS = `
   410     1  40.1  85136 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
@@ -64,6 +64,23 @@ describe('the machine', () => {
     expect(snapshot.game).toBe('World of Warcraft')
     expect(snapshot.simulators).toEqual(['Atlas invite', 'iPhone 16'])
     expect(stoppable(snapshot).map((process) => process.pid).sort()).toEqual([3430, 60097, 8001, 9400].sort())
+  })
+
+  it('calls a session by its chat, then by its project, and never by a system folder', () => {
+    expect(parseSessionTitle(JSON.stringify({ pid: 7, name: ' Plan the\n trip ' }), 7)).toBe('Plan the trip')
+    expect(parseSessionTitle(JSON.stringify({ pid: 7, name: 'develop-10', nameSource: 'derived' }), 7)).toBeNull()
+    expect(parseSessionTitle(JSON.stringify({ pid: 8, name: 'Another process' }), 7)).toBeNull()
+    expect(parseSessionTitle('{"pid":7,', 7)).toBeNull()
+    expect(parseSessionTitle('null', 7)).toBeNull()
+    const label = (title: string | null, folder: string | null) => sessionLabel({ agent: 'Codex', title, folder })
+    expect(label('Plan the trip', '/Users/me/Develop')).toBe('Plan the trip')
+    expect(label(null, '/Users/me/Develop/site')).toBe('Codex in site')
+    expect(label(null, '/private/var/folders/xq/7xvfm5nn4c79b6w_lxh7sn4m0000gn/T')).toBe('Codex')
+    expect(label(null, '/Users/me')).toBe('Codex')
+    expect(label(null, '/')).toBe('Codex')
+    expect(label(null, null)).toBe('Codex')
+    const [seen] = parsePs('7001 1 3.0 20000 /usr/local/bin/claude').map(classify)
+    expect(assemble([seen!], {}, [], { busy: 0, cores: 1 }, null, 1, { 7001: 'Plan the trip' }).sessions[0]?.title).toBe('Plan the trip')
   })
 
   it('measures the processor between two samples', () => {

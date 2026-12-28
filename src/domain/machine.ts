@@ -31,6 +31,8 @@ export interface SeenProcess {
 export interface MachineSession {
   pid: number
   agent: 'Claude Code' | 'Codex'
+  /** The name of its chat, when the agent keeps one. */
+  title: string | null
   folder: string | null
   cpu: number
   memoryMb: number
@@ -127,10 +129,11 @@ export function assemble(
   cpu: MachineSnapshot['cpu'],
   disk: MachineSnapshot['disk'],
   at: number,
+  titleByPid: Readonly<Record<number, string>> = {},
 ): MachineSnapshot {
   const sessions: MachineSession[] = processes
     .filter((process) => process.kind === 'agent')
-    .map((process) => ({ pid: process.pid, agent: process.name as MachineSession['agent'], folder: cwdByPid[process.pid] ?? null, cpu: process.cpu, memoryMb: process.memoryMb, work: [] }))
+    .map((process) => ({ pid: process.pid, agent: process.name as MachineSession['agent'], title: titleByPid[process.pid] ?? null, folder: cwdByPid[process.pid] ?? null, cpu: process.cpu, memoryMb: process.memoryMb, work: [] }))
     .sort((left, right) => right.cpu - left.cpu)
   // A session sitting in the home folder or above claims nothing: everything is under it.
   const byFolder = [...sessions].filter((session) => session.folder && session.folder.split('/').filter(Boolean).length >= 3).sort((left, right) => (right.folder?.length ?? 0) - (left.folder?.length ?? 0))
@@ -158,6 +161,30 @@ export function assemble(
   for (const session of sessions) session.work.sort((left, right) => right.cpu - left.cpu)
   loose.sort((left, right) => right.cpu - left.cpu)
   return { at, cpu, disk, sessions, loose, simulators: simulators.map((entry) => entry.name), game, message: null }
+}
+
+/**
+ * The chat's name in the file Claude Code keeps for a running session (`~/.claude/sessions/<pid>.json`).
+ * A derived name ("develop-10") is made from the folder and says nothing, so it does not count.
+ */
+export function parseSessionTitle(json: string, pid: number): string | null {
+  try {
+    const entry = JSON.parse(json) as { pid?: unknown; name?: unknown; nameSource?: unknown } | null
+    if (!entry || entry.pid !== pid || entry.nameSource === 'derived' || typeof entry.name !== 'string') return null
+    return entry.name.replace(/\s+/g, ' ').trim().slice(0, 200) || null
+  } catch {
+    return null
+  }
+}
+
+/** What a person calls a session: its chat's name, else the app and the project's folder, else the app alone. */
+export function sessionLabel(session: Pick<MachineSession, 'agent' | 'title' | 'folder'>): string {
+  if (session.title) return session.title
+  const folder = session.folder ?? ''
+  const parts = folder.split('/').filter(Boolean)
+  // A temporary folder or the home folder is no project.
+  if (parts.length === 0 || /^(\/private)?\/(tmp|var)(\/|$)/.test(folder) || (parts[0] === 'Users' && parts.length < 3)) return session.agent
+  return `${session.agent} in ${parts[parts.length - 1]}`
 }
 
 /** A simulator named after a folder's project, "Atlas <task>", belongs to the session in a folder of that name. */

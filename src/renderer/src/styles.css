@@ -2753,7 +2753,7 @@ span.base-link:hover { text-decoration: underline; }
 .machine-folder { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .machine-cpu { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .machine-kind { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; }
-.machine-session > .machine-row .machine-folder { color: var(--text); font-weight: 600; }
+.machine-session > .machine-row .machine-folder { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; color: var(--text); font-weight: 600; }
 .machine-actions { margin: 4px 0 8px; }
 
 /* Pocket: files as icons beside the chat, like a desktop. */

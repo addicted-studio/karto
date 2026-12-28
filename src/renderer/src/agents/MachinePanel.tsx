@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { KEEP_FREE_CHOICES, type MachineSession, type MachineView, type SeenProcess } from '../../../shared/machine'
+import { sessionLabel } from '../../../domain/machine'
 import { BrandMark, type BrandId } from './brand-marks'
 
 const POLL_MS = 3_000
@@ -13,7 +14,6 @@ export function MachinePanel() {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [showIdle, setShowIdle] = useState(false)
   // The panel is two bars and one line; what is running behind that line shows when asked for, and stays as it was left.
   const [open, setOpen] = useState<boolean>(() => {
     try {
@@ -67,7 +67,7 @@ export function MachinePanel() {
     }
   }, [])
   if (!snapshot) return null
-  // A session that uses no processor and runs nothing is waiting for its person; they fold into one line.
+  // A session that uses no processor and runs nothing is waiting for its person; it stands below the working ones.
   const active = snapshot.sessions.filter((session) => session.cpu >= 1 || session.work.length > 0)
   const idle = snapshot.sessions.filter((session) => !active.includes(session))
   const work = [...snapshot.sessions.flatMap((session) => session.work), ...snapshot.loose]
@@ -129,19 +129,9 @@ export function MachinePanel() {
       {open ? (
         <div className="machine-details" data-testid="machine-details">
           <p className="machine-line muted">{snapshot.simulators.length} simulator{snapshot.simulators.length === 1 ? '' : 's'}{snapshot.game ? ` · 🎮 ${snapshot.game}` : ''}</p>
-      {active.length > 0 ? (
-        <ul className="machine-list">
-          {active.map((session) => <SessionRow key={session.pid} session={session} />)}
-        </ul>
-      ) : null}
-      {idle.length > 0 ? (
-        <p className="machine-line muted">
-          <button type="button" className="link-button" data-testid="machine-idle" aria-expanded={showIdle} onClick={() => setShowIdle(!showIdle)}>{idle.length} idle session{idle.length === 1 ? '' : 's'}{showIdle ? ' ▾' : ' ▸'}</button>
-        </p>
-      ) : null}
-      {showIdle && idle.length > 0 ? (
-        <ul className="machine-list" data-testid="machine-idle-list">
-          {idle.map((session) => <SessionRow key={session.pid} session={session} />)}
+      {snapshot.sessions.length > 0 ? (
+        <ul className="machine-list" data-testid="machine-sessions">
+          {[...active, ...idle].map((session) => <SessionRow key={session.pid} session={session} />)}
         </ul>
       ) : null}
       {snapshot.loose.length > 0 ? (
@@ -175,7 +165,7 @@ function SessionRow(props: { session: MachineSession }) {
     <li className="machine-session" data-testid="machine-session" data-folder={session.folder ?? ''}>
       <div className="machine-row">
         <Mark id={session.agent === 'Codex' ? 'codex' : 'claude'} label={session.agent} fallback={session.agent === 'Codex' ? 'Cx' : 'CC'} />
-        <span className="machine-folder" title={`${session.agent} · ${session.folder ?? 'no folder'}`}>{leaf(session.folder)}</span>
+        <span className="machine-folder" title={`${sessionLabel(session)}\n${session.agent} · ${session.folder ?? 'no folder'}`}>{sessionLabel(session)}</span>
         <span className="machine-cpu">{Math.round(session.cpu)}%</span>
       </div>
       {session.work.length > 0 ? (
@@ -220,12 +210,6 @@ function icon(kind: SeenProcess['kind']): string {
   if (kind === 'simulator') return '📱'
   if (kind === 'game') return '🎮'
   return '·'
-}
-
-function leaf(folder: string | null): string {
-  if (!folder) return 'no folder'
-  const parts = folder.split('/').filter(Boolean)
-  return parts.length === 0 ? '/' : parts.slice(-2).join('/')
 }
 
 function gb(bytes: number): string {
