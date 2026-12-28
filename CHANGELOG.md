@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 — 2026-12-28
 
 - **Universe.** Each project is an island with its name over it, in calmer colours. Names no longer cover each other, and notes with no links stand in rows under the map.
 - **Notes.** A heading that repeats the note's name is no longer shown twice. The file keeps it. Quotes draw with a line down their side.

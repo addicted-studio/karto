@@ -1,6 +1,6 @@
 {
   "name": "karto",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Local-first notes, tasks, and named helpers for macOS.",
   "license": "SEE LICENSE IN LICENSE",
