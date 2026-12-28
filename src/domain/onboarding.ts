@@ -1,33 +1,41 @@
 /**
- * Getting started: four steps with a check each, computed from what is true in the folder, never from a
- * flag someone ticked. Shown on Home until every step is done or the user hides it.
+ * Getting started: two steps with a check each, computed from what is true in the folder, never from a
+ * flag someone ticked. Shown on Home until both are done or the user hides it.
  */
 
 export interface SetupInput {
-  folderReady: boolean
-  noteCount: number
   taskCount: number
   agentConnected: boolean
-  rulesWritten: boolean
 }
 
-export type SetupStepId = 'notes' | 'agent' | 'rules' | 'task'
+export type SetupStepId = 'agent' | 'start'
 
 export interface SetupStep {
   id: SetupStepId
   title: string
-  /** One line under the title of the open step. */
-  hint: string | null
   done: boolean
 }
 
 export function setupSteps(input: SetupInput): SetupStep[] {
   return [
-    { id: 'agent', title: 'Connect your AI apps', hint: 'They read your notes and work on your tasks', done: input.agentConnected },
-    { id: 'rules', title: 'Set your rules', hint: 'Your agents will keep your projects, tasks and decisions in order', done: input.rulesWritten },
-    { id: 'task', title: 'Set up your first project', hint: null, done: input.taskCount > 0 },
-    { id: 'notes', title: 'Bring your notes', hint: null, done: input.folderReady && input.noteCount > 0 },
+    { id: 'agent', title: 'Connect your AI app', done: input.agentConnected },
+    { id: 'start', title: 'Send it this message', done: input.taskCount > 0 },
   ]
+}
+
+/**
+ * What a new person gives their AI app. It has to work alone: people copy it before they connect anything, so it
+ * names the folder and says what to do in an app that has no Karto tools yet.
+ */
+export function startMessage(folder: string): string {
+  return `Karto is now the main home for my notes, projects and tasks. Help me set it up
+
+1. Read my rules with the Karto tools: AGENTS.md in ${folder}
+2. Bring in what you already know about me and my work: your memory, your own rules files, past projects and chats. Only copy, and leave out passwords and keys
+3. Ask me about what is missing, one question at a time, and make my projects and tasks
+4. Tell me what you brought and what you could not reach
+
+If you have no Karto tools, tell me to press Connect next to your name in Karto, restart you and send this again. If you can open files on this Mac, read the rules there meanwhile, but change nothing in the folder without the Karto tools`
 }
 
 export function setupProgress(steps: readonly SetupStep[]): { done: number; total: number; complete: boolean } {

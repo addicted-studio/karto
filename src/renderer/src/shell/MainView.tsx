@@ -313,7 +313,7 @@ function NoVault(props: { busy: boolean; onStart: () => void; onChoose: () => vo
       <img src={appIcon} width={96} height={96} alt="" />
       <h1>Welcome to Karto</h1>
       <p>Keep your notes and tasks in one place, and let your AI apps work with them</p>
-      <button type="button" className="button-primary" data-testid="start-folder" autoFocus onClick={props.onStart} disabled={props.busy}>Get started</button>
+      <button type="button" className="button-primary" data-testid="start-folder" onClick={props.onStart} disabled={props.busy}>Get started</button>
       <p className="welcome-where">Karto makes a folder named Karto in your home folder</p>
       <button type="button" className="text-button" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>Use a folder I already have</button>
     </div>
@@ -372,6 +372,7 @@ function HomeView(props: {
         setup={props.setup ? (
           <SetupChecklist
             steps={props.setup}
+            folder={props.session.path ?? ''}
             onHide={props.onSetupHide}
             onTour={props.onTour}
             onChoose={props.onChoose}

@@ -60,7 +60,6 @@ async function main(): Promise<void> {
     await page.getByTestId('vault-choice-default').click()
     await page.getByTestId('setup').waitFor({ timeout: 20_000 })
 
-    if (!(await page.getByTestId('setup-chatgpt').count())) await page.getByTestId('setup-open-notes').click()
     await page.getByTestId('setup-chatgpt').click()
     await page.getByTestId('setup-note').waitFor({ timeout: 20_000 })
     const noteText = await page.getByTestId('setup-note').innerText()
@@ -76,7 +75,6 @@ async function main(): Promise<void> {
     await capture(app, page, 'chatgpt-1600x900.png')
 
     // Again: nothing is overwritten, nothing is doubled.
-    if (!(await page.getByTestId('setup-chatgpt').count())) await page.getByTestId('setup-open-notes').click()
     await page.getByTestId('setup-chatgpt').click()
     await page.getByTestId('setup-note').filter({ hasText: 'already there' }).waitFor({ timeout: 20_000 })
     if (readdirSync(join(vault, 'ChatGPT')).length !== 3) throw new Error('The second import added files.')

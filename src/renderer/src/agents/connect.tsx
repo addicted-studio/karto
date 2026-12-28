@@ -19,9 +19,6 @@ const RELOAD: Partial<Record<AgentClientKind, string>> = {
 /** Any call to Karto turns the card to Works, so this asks for something only a look inside can answer. */
 export const TEST_PHRASE = 'Look into my Karto and tell me what you see'
 
-/** What makes the rules work for a new person: the agent asks, and the projects and tasks appear. */
-export const START_PHRASE = 'Read my rules in Karto and help me set it up'
-
 type Result = { ok: boolean; message: string | null }
 
 /** The first profile, without a form: Assistant, the whole folder and what is added to it later. */
@@ -114,7 +111,7 @@ export function PhraseToSend(props: { phrase: string; testId: string }) {
 }
 
 /** What is left to do in the app after Connect: load Karto, then ask one thing. It goes away when the app calls. */
-export function FinishConnecting(props: { card: AgentClientCard; quiet?: boolean }) {
+export function FinishConnecting(props: { card: AgentClientCard }) {
   if (props.card.state !== 'connected' || isManualClient(props.card.kind)) return null
   return (
     <div className="agent-finish" data-testid="agent-finish">
@@ -125,13 +122,13 @@ export function FinishConnecting(props: { card: AgentClientCard; quiet?: boolean
           <PhraseToSend phrase={TEST_PHRASE} testId="agent-test-phrase" />
         </li>
       </ol>
-      {props.quiet ? null : <p className="field-hint">This changes to Works when the app answers</p>}
+      <p className="field-hint">This changes to Works when the app answers</p>
     </div>
   )
 }
 
 /** Getting started: only the apps found on this Mac, one button each. */
-export function ConnectApps(props: { agents: ReturnType<typeof useAgents>; onMore: () => void }) {
+export function ConnectApps(props: { agents: ReturnType<typeof useAgents>; onConnected: () => Promise<void>; onMore: () => void }) {
   const { snapshot, busy, act, withHelper, message, refresh } = props.agents
   const cards = (snapshot?.cards ?? []).filter((card) => !isManualClient(card.kind) && (card.canConnect || isLinked(card)))
   const failed = message !== null && !cards.some((card) => card.state === 'connected')
@@ -154,10 +151,13 @@ export function ConnectApps(props: { agents: ReturnType<typeof useAgents>; onMor
                   : card.state === 'connected' ? <span className="muted">Waiting for its answer</span>
                     : <button type="button" className="button-secondary" data-testid="setup-connect" disabled={busy} onClick={() => void act(async () => {
                       const id = await withHelper('')
-                      return id ? window.flow!.connectAgentClient(card.kind, id) : { ok: false, message: 'Karto could not make a profile for this app' }
+                      if (!id) return { ok: false, message: 'Karto could not make a profile for this app' }
+                      const result = await window.flow!.connectAgentClient(card.kind, id)
+                      if (result.ok) await props.onConnected()
+                      return result
                     })}>Connect</button>}
               </div>
-              <FinishConnecting card={card} quiet />
+              {card.state === 'connected' ? <p className="setup-hint" data-testid="setup-reload">{RELOAD[card.kind] ?? 'Start a new chat in the app'}</p> : null}
             </li>
           ))}
         </ul>

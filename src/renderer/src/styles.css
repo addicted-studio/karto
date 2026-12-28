@@ -1479,7 +1479,6 @@ select.text-input {
 .setup-head { display: flex; align-items: center; justify-content: space-between; }
 .setup-head h2 { flex: 1; margin: 0; }
 .setup-steps { list-style: none; margin: 10px 0 0; padding: 0; }
-.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .setup-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--info-bg); color: var(--info-text); font-size: var(--size-text); }
 .setup-row { display: flex; align-items: center; gap: 8px; width: calc(100% - 16px); margin: 0 8px 8px; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--size-text); font-weight: 600; cursor: pointer; }
 .setup-row:hover { background: var(--nav); }
@@ -2956,7 +2955,7 @@ span.base-link:hover { text-decoration: underline; }
 /* First run: two ways in, then steps done in place. */
 .welcome { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6vh; text-align: center; }
 .welcome h1 { margin: 16px 0 0; }
-.welcome p { max-width: 380px; margin: 8px 0 0; }
+.welcome p { max-width: 380px; margin: 8px 0 0; text-wrap: balance; }
 .welcome .button-primary { min-width: 200px; margin-top: 28px; }
 .welcome .welcome-where { margin-top: 14px; color: var(--muted); font-size: var(--size-small); }
 .welcome .text-button { margin-top: 24px; }
@@ -2964,26 +2963,21 @@ span.base-link:hover { text-decoration: underline; }
 .app[data-welcome="true"] { grid-template-columns: minmax(0, 1fr); }
 .app[data-welcome="true"] > .main { grid-column: 1; }
 .app[data-welcome="true"] > :is(.sidebar, .activity, .side-toggle, .nav-history) { display: none; }
-/* Two voices only: a bold title, and plain text under it. One filled button per step, no coloured surfaces. */
+/* Two voices only: a bold title, and plain text under it. One filled button in all, no coloured surfaces. */
 .setup-step { border-top: 1px solid var(--border); }
 .setup-mark { flex: none; align-self: flex-start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--faint); border-radius: 50%; color: var(--muted); font-size: var(--size-small); }
 .setup-step[data-done="true"] .setup-mark { border-color: var(--dot-working); background: var(--dot-working); color: var(--button-ink); }
 .setup-title { font-weight: 600; }
 .setup-step[data-done="true"] .setup-title { color: var(--muted); font-weight: 400; }
-.setup-hint { margin-top: 2px; }
 .setup-body { padding: 4px 0 18px 32px; }
-.setup .setup-body > .setup-hint { margin: -14px 0 0; color: var(--text); }
 .setup-app-name { flex: 1; }
 .setup-app-row .muted { margin: 0; }
-.setup-step:last-child { margin-bottom: -10px; }
-.setup .agent-finish { margin: 4px 0 6px; padding: 0 0 0 38px; background: none; color: inherit; font-size: inherit; }
-.setup .agent-phrase { border: 1px solid var(--border); }
-.setup .text-area:focus-visible { outline: none; border-color: var(--text); }
-.setup-step-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.setup-step-head:hover .setup-title { color: var(--text); }
-.setup-text { flex: 1; min-width: 0; }
-.setup-title, .setup-hint { display: block; }
-.setup-body .setup-actions { justify-content: flex-start; }
+.setup-step-head { display: flex; align-items: center; gap: 12px; padding: 12px 0 8px; }
+.setup .setup-hint { margin: 0; color: var(--muted); }
+.setup .setup-app-row + .setup-hint { padding: 0 0 6px 32px; }
+.setup .setup-message { max-height: 148px; overflow-y: auto; margin: 14px 0 0; padding: 12px 14px; color: var(--text); font-size: var(--size-small); border: 1px solid var(--border); border-radius: 10px; background: var(--bg); white-space: pre-line; user-select: text; }
+.setup-send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.setup-bring { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); }
 .setup-body > .text-button { margin: 10px 0 0 -4px; }
 .setup-apps { list-style: none; margin: 0; padding: 0; }
 .setup-apps > li { padding: 8px 0; border-bottom: 1px solid var(--border); }

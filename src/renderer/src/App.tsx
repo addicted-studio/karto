@@ -14,7 +14,6 @@ import { MainView } from './shell/MainView'
 import { TaskDetail } from './tasks/TaskDetail'
 import { AboutDialog } from './shell/AboutDialog'
 import { ClosePromptDialog } from './shell/ClosePrompt'
-import { RULES_FILE } from '../../shared/agent-rules'
 import { setupProgress, setupSteps, type SetupStep } from '../../domain/onboarding'
 import type { Selection } from './shell/selection'
 import { activateTab, activeTab, canTravel, closeTab, currentSelection, dropMissing, entryOf, movedPaths, newTabs, noteView, openHere, openTab, parseTabs, placeTab, reopenTab, restoredTabs, serializeTabs, stepTab, tabAt, tabPaths, travelTab } from '../../domain/tabs'
@@ -66,7 +65,7 @@ export function App() {
   /** Counts vault change events, so screens that read through the index can refetch. */
   const [vaultTick, setVaultTick] = useState(0)
   /** Getting started: what is true about agents and meetings, refreshed with the vault. */
-  const [setupFacts, setSetupFacts] = useState({ known: false, agentConnected: false, rulesWritten: false, meetingsLinked: false })
+  const [setupFacts, setSetupFacts] = useState({ known: false, agentConnected: false, meetingsLinked: false })
   const [note, setNote] = useState<NoteResult | null>(null)
   const [incoming, setIncoming] = useState<NoteResult | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -97,19 +96,12 @@ export function App() {
       return !hidden
     })
   }
-  const setup: SetupStep[] = setupSteps({
-    folderReady: session?.state === 'ready',
-    // The rules are a step of their own, not the notes someone brought.
-    noteCount: recent?.notes.filter((item) => item.relativePath !== RULES_FILE).length ?? 0,
-    taskCount: workspace?.tasks.length ?? 0,
-    agentConnected: setupFacts.agentConnected,
-    rulesWritten: setupFacts.rulesWritten,
-  })
+  const setup: SetupStep[] = setupSteps({ taskCount: workspace?.tasks.length ?? 0, agentConnected: setupFacts.agentConnected })
   const setupComplete = setupProgress(setup).complete
   // Connecting an app comes first. The tour comes up by itself once, when the last step of Getting started is done.
   const [touring, setTouring] = useState(false)
   const settingUp = useRef(false)
-  const setupKnown = session?.state === 'ready' && !session.onboardingDone && recent !== null && workspace !== null && setupFacts.known
+  const setupKnown = session?.state === 'ready' && !session.onboardingDone && workspace !== null && setupFacts.known
   useEffect(() => {
     if (setupKnown && setupComplete && settingUp.current && !tourSeen()) setTouring(true)
     settingUp.current = setupKnown && !setupComplete
@@ -329,7 +321,6 @@ export function App() {
         known: true,
         // Done when an app has really called, not when Karto wrote its settings.
         agentConnected: agents.cards.some((card) => card.state === 'verified'),
-        rulesWritten: agents.rules !== null,
         meetingsLinked: meetings.links.length > 0,
       })
     }).catch(() => undefined)
@@ -355,7 +346,7 @@ export function App() {
   useEffect(() => {
     const flow = window.flow
     if (!flow || session?.state !== 'ready') return
-    return flow.onRunsChanged(() => void flow.agentsSnapshot().then((agents) => setSetupFacts((current) => ({ ...current, agentConnected: agents.cards.some((card) => card.state === 'verified'), rulesWritten: agents.rules !== null }))).catch(() => undefined))
+    return flow.onRunsChanged(() => void flow.agentsSnapshot().then((agents) => setSetupFacts((current) => ({ ...current, agentConnected: agents.cards.some((card) => card.state === 'verified') }))).catch(() => undefined))
   }, [session?.path, session?.state])
 
   // The projects' files: again after the folder or the list of projects changed.
@@ -415,7 +406,6 @@ export function App() {
         known: true,
           // Done when an app has really called, not when Karto wrote its settings.
         agentConnected: agents.cards.some((card) => card.state === 'verified'),
-        rulesWritten: agents.rules !== null,
           meetingsLinked: meetings.links.length > 0,
         })
       }).catch(() => undefined)

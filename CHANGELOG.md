@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **First run.** One button to start. Then two steps: connect your AI app and send it one message. The agent takes the rules from your folder, brings in what it already knows about you and asks about the rest.
+
 ## 0.4.2 — 2026-12-27
 
 - **Getting started.** Connect your AI apps, take a ready set of rules for them, start the first project and bring your notes, all from Home. The rules land in Pocket: drag the file into your AI app and it sets up the project with you.

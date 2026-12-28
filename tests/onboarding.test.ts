@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { agentGuideText, isNotionContentFile, notionCleanSegment, notionDestination, notionIdOf, notionLinkIndex, rewriteNotionLinks, setupProgress, setupSteps } from '../src/domain/onboarding'
+import { agentGuideText, isNotionContentFile, notionCleanSegment, notionDestination, notionIdOf, notionLinkIndex, rewriteNotionLinks, setupProgress, setupSteps, startMessage } from '../src/domain/onboarding'
 
 describe('getting started', () => {
   it('ticks steps from what is true, and counts them', () => {
-    const none = setupSteps({ folderReady: true, noteCount: 0, taskCount: 0, agentConnected: false, rulesWritten: false })
-    expect(none.map((step) => step.done)).toEqual([false, false, false, false])
-    expect(setupProgress(none)).toEqual({ done: 0, total: 4, complete: false })
-    const some = setupSteps({ folderReady: true, noteCount: 12, taskCount: 0, agentConnected: true, rulesWritten: false })
-    expect(some.filter((step) => step.done).map((step) => step.id)).toEqual(['agent', 'notes'])
-    const all = setupSteps({ folderReady: true, noteCount: 1, taskCount: 1, agentConnected: true, rulesWritten: true })
-    expect(setupProgress(all).complete).toBe(true)
+    const none = setupSteps({ taskCount: 0, agentConnected: false })
+    expect(setupProgress(none)).toEqual({ done: 0, total: 2, complete: false })
+    expect(setupSteps({ taskCount: 0, agentConnected: true }).filter((step) => step.done).map((step) => step.id)).toEqual(['agent'])
+    expect(setupProgress(setupSteps({ taskCount: 1, agentConnected: true })).complete).toBe(true)
+  })
+
+  it('gives a message that works alone: the folder, the rules, and what to do with no tools', () => {
+    const message = startMessage('/Users/someone/Karto')
+    expect(message).toContain('AGENTS.md in /Users/someone/Karto')
+    expect(message).toContain('If you have no Karto tools')
+    expect(message).toContain('Bring in what you already know')
+    expect(message).toContain('leave out passwords and keys')
   })
 
   it('cleans Notion export names and keeps the structure under Notion/', () => {

@@ -1,33 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { RULES_FILE } from '../../../shared/agent-rules'
-import type { SetupStep } from '../../../domain/onboarding'
-import { ConnectApps, PhraseToSend, START_PHRASE, useAgents } from '../agents/connect'
-import { RulesEditor } from '../agents/RulesPanel'
-
-/** The rules lie in the pocket once they are written: one drag starts the agent. With no file there, a line to send. */
-function FirstProject() {
-  const [inPocket, setInPocket] = useState<boolean | null>(null)
-  useEffect(() => {
-    const look = (): void => void window.flow?.pocketList().then((result) => setInPocket(result.pockets.some((pocket) => pocket.items.some((item) => item.path === RULES_FILE && item.exists))))
-    look()
-    return window.flow?.onRunsChanged(look)
-  }, [])
-  if (inPocket === null) return null
-  if (inPocket) return <p className="setup-hint" data-testid="setup-drag">Drag {RULES_FILE} from Pocket into your AI app and send it</p>
-  return (
-    <>
-      <p className="setup-hint">Send this to your AI app</p>
-      <PhraseToSend phrase={START_PHRASE} testId="setup-phrase" />
-    </>
-  )
-}
+import { useState, type ReactNode } from 'react'
+import { STARTER_RULES } from '../../../shared/agent-rules'
+import { startMessage, type SetupStep } from '../../../domain/onboarding'
+import { ConnectApps, useAgents } from '../agents/connect'
 
 /**
- * Getting started, on Home: each step is done right here. The first one not done is open; a click on a title
- * opens another, a finished one included.
+ * Getting started, on Home: connect an app, give it one message, and the agent does the rest. Both steps are open
+ * from the start, because people copy the message first. The rules need no step: they are written on the way.
  */
 export function SetupChecklist(props: {
   steps: SetupStep[]
+  folder: string
   onHide: () => void
   onTour: () => void
   onChoose: () => void
@@ -36,11 +18,23 @@ export function SetupChecklist(props: {
 }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [picked, setPicked] = useState<{ id: SetupStep['id'] | null; done: number } | null>(null)
+  const [copied, setCopied] = useState(false)
   const agents = useAgents()
-  const done = props.steps.filter((step) => step.done).length
-  // A step opened by hand stays open until some step gets done; then the next one takes its place.
-  const open = picked && picked.done === done ? picked.id : props.steps.find((step) => !step.done)?.id ?? null
+  const message = startMessage(props.folder)
+  /** The message sends the agent to the rules, so they have to be there. Rules someone already has stay as they are. */
+  const ensureRules = async (): Promise<void> => {
+    if (!window.flow || (await window.flow.agentsSnapshot()).rules !== null) return
+    const result = await window.flow.createAgentRules(STARTER_RULES)
+    // Connect and Copy may both get here at once: the second finds the rules in place, which is what it wanted.
+    if (result.ok) props.onRefreshHome()
+    else if ((await window.flow.agentsSnapshot()).rules === null) setNote(result.message)
+  }
+  const copy = async (): Promise<void> => {
+    await navigator.clipboard.writeText(message)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+    await ensureRules()
+  }
   async function run(call: () => Promise<string | null>): Promise<void> {
     setBusy(true)
     setNote(null)
@@ -66,22 +60,15 @@ export function SetupChecklist(props: {
     return `${result.imported} ${result.imported === 1 ? 'note' : 'notes'} now under ChatGPT/${result.skipped > 0 ? `, ${result.skipped} already there` : ''}`
   })
   const bodies: Record<SetupStep['id'], ReactNode> = {
-    notes: (
-      <div className="setup-actions">
-        <button type="button" className="button-secondary" data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
-        <button type="button" className="button-secondary" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
-        <button type="button" className="button-secondary" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
-      </div>
-    ),
-    agent: <ConnectApps agents={agents} onMore={props.onOpenAgents} />,
-    rules: (
-      <RulesEditor rules={agents.snapshot?.rules ?? null} onSaved={() => {
-        void agents.refresh()
-        props.onRefreshHome()
-      }} />
-    ),
-    task: (
-      <FirstProject />
+    agent: <ConnectApps agents={agents} onConnected={ensureRules} onMore={props.onOpenAgents} />,
+    start: (
+      <>
+        <div className="setup-send">
+          <button type="button" className="button-primary" data-testid="setup-copy" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy message'}</button>
+          <span className="setup-hint">Your agent brings in what it knows and asks about the rest</span>
+        </div>
+        <p tabIndex={0} className="setup-message" data-testid="setup-message">{message}</p>
+      </>
     ),
   }
   return (
@@ -92,20 +79,22 @@ export function SetupChecklist(props: {
         <button type="button" className="text-button" data-testid="setup-hide" onClick={props.onHide}>Hide</button>
       </div>
       <ol className="setup-steps">
-        {props.steps.map((step) => (
+        {props.steps.map((step, index) => (
           <li key={step.id} className="setup-step" data-testid="setup-step" data-step={step.id} data-done={step.done ? 'true' : 'false'}>
-            <button type="button" className="setup-step-head" data-testid={`setup-open-${step.id}`} aria-expanded={open === step.id} onClick={() => setPicked({ id: open === step.id ? null : step.id, done })}>
-              <span className="setup-mark" role={step.done ? 'img' : undefined} aria-label={step.done ? 'Done' : undefined}>{step.done ? '✓' : null}</span>
-              <span className="setup-text">
-                <span className="setup-title">{step.title}</span>
-                {open === step.id && !step.done && step.hint ? <span className="setup-hint">{step.hint}</span> : null}
-              </span>
-            </button>
-            {/* Closed, not removed: what was typed is still there when the step opens again. */}
-            <div className="setup-body" hidden={open !== step.id}>{bodies[step.id]}</div>
+            <div className="setup-step-head">
+              <span className="setup-mark" role={step.done ? 'img' : undefined} aria-label={step.done ? 'Done' : undefined}>{step.done ? '✓' : index + 1}</span>
+              <span className="setup-title">{step.title}</span>
+            </div>
+            {step.done ? null : <div className="setup-body">{bodies[step.id]}</div>}
           </li>
         ))}
       </ol>
+      <div className="setup-bring">
+        <span>Already have notes?</span>
+        <button type="button" className="text-button" data-testid="setup-obsidian" onClick={props.onChoose}>Obsidian or a folder</button>
+        <button type="button" className="text-button" data-testid="setup-notion" disabled={busy} onClick={() => void importNotion()}>Notion export</button>
+        <button type="button" className="text-button" data-testid="setup-chatgpt" disabled={busy} onClick={() => void importChatGpt()}>ChatGPT export</button>
+      </div>
       {note ? <p className="setup-note" data-testid="setup-note">{note}</p> : null}
     </section>
   )
