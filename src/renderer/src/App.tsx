@@ -66,7 +66,7 @@ export function App() {
   /** Counts vault change events, so screens that read through the index can refetch. */
   const [vaultTick, setVaultTick] = useState(0)
   /** Getting started: what is true about agents and meetings, refreshed with the vault. */
-  const [setupFacts, setSetupFacts] = useState({ agentConnected: false, rulesWritten: false, meetingsLinked: false })
+  const [setupFacts, setSetupFacts] = useState({ known: false, agentConnected: false, rulesWritten: false, meetingsLinked: false })
   const [note, setNote] = useState<NoteResult | null>(null)
   const [incoming, setIncoming] = useState<NoteResult | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -97,14 +97,23 @@ export function App() {
       return !hidden
     })
   }
-  // The tour comes up once, right after a person opens their first folder; Settings brings it back.
+  const setup: SetupStep[] = setupSteps({
+    folderReady: session?.state === 'ready',
+    // The rules are a step of their own, not the notes someone brought.
+    noteCount: recent?.notes.filter((item) => item.relativePath !== RULES_FILE).length ?? 0,
+    taskCount: workspace?.tasks.length ?? 0,
+    agentConnected: setupFacts.agentConnected,
+    rulesWritten: setupFacts.rulesWritten,
+  })
+  const setupComplete = setupProgress(setup).complete
+  // Connecting an app comes first. The tour comes up by itself once, when the last step of Getting started is done.
   const [touring, setTouring] = useState(false)
-  const folderState = useRef<string | null>(null)
+  const settingUp = useRef(false)
+  const setupKnown = session?.state === 'ready' && !session.onboardingDone && recent !== null && workspace !== null && setupFacts.known
   useEffect(() => {
-    const before = folderState.current
-    folderState.current = session?.state ?? null
-    if (before === 'none' && session?.state === 'ready' && !session.onboardingDone && !tourSeen()) setTouring(true)
-  }, [session])
+    if (setupKnown && setupComplete && settingUp.current && !tourSeen()) setTouring(true)
+    settingUp.current = setupKnown && !setupComplete
+  }, [setupKnown, setupComplete])
   const [projectsFiles, setProjectsFiles] = useState<ProjectsFilesResult>({ ok: false, files: {}, rights: {} })
   const refreshProjects = async (): Promise<void> => {
     const expected = vaultPathRef.current
@@ -317,6 +326,7 @@ export function App() {
     void Promise.all([window.flow.agentsSnapshot(), window.flow.meetingsSnapshot()]).then(([agents, meetings]) => {
       if (cancelled) return
       setSetupFacts({
+        known: true,
         // Done when an app has really called, not when Karto wrote its settings.
         agentConnected: agents.cards.some((card) => card.state === 'verified'),
         rulesWritten: agents.rules !== null,
@@ -402,6 +412,7 @@ export function App() {
       void Promise.all([flow.agentsSnapshot(), flow.meetingsSnapshot()]).then(([agents, meetings]) => {
         if (vaultPathRef.current !== expected) return
         setSetupFacts({
+        known: true,
           // Done when an app has really called, not when Karto wrote its settings.
         agentConnected: agents.cards.some((card) => card.state === 'verified'),
         rulesWritten: agents.rules !== null,
@@ -927,19 +938,12 @@ export function App() {
   }
 
   const versions = window.flow?.versions ?? null
-  const setup: SetupStep[] = setupSteps({
-    folderReady: session.state === 'ready',
-    // The rules are a step of their own, not the notes someone brought.
-    noteCount: recent?.notes.filter((item) => item.relativePath !== RULES_FILE).length ?? 0,
-    taskCount: workspace?.tasks.length ?? 0,
-    agentConnected: setupFacts.agentConnected,
-    rulesWritten: setupFacts.rulesWritten,
-  })
-  const setupVisible = session.state === 'ready' && !session.onboardingDone && !setupProgress(setup).complete
+  const setupVisible = session.state === 'ready' && !session.onboardingDone && !setupComplete
+  const welcome = session.state === 'none' && session.settingsReadable && selection.kind === 'home'
   return (
     <WorkspaceProvider value={{ snapshot: workspace, busy, run: runWorkspace, refresh: refreshWorkspace }}>
     <ActivityProvider enabled={session.state === 'ready'}>
-    <div className={isMac ? 'app platform-mac' : 'app'} data-ready="true" data-peek={peek ? 'true' : 'false'} data-tabs={tabs.tabs.length > 1 ? 'true' : undefined} data-side={sideHidden && !peek ? 'hidden' : 'shown'}>
+    <div className={isMac ? 'app platform-mac' : 'app'} data-ready="true" data-welcome={welcome ? 'true' : undefined} data-peek={peek ? 'true' : 'false'} data-tabs={tabs.tabs.length > 1 ? 'true' : undefined} data-side={sideHidden && !peek ? 'hidden' : 'shown'}>
       {isMac ? <div className="titlebar-drag" aria-hidden="true" /> : null}
       <nav className="nav-history" aria-label="History">
         <button type="button" data-testid="nav-back" disabled={!historyAt.back} title="Back  ⌘[" aria-label="Back" onClick={() => travel(-1)}>

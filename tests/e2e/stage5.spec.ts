@@ -43,15 +43,13 @@ async function main(): Promise<void> {
     app = opened.app
     page = opened.page
     await page.getByTestId('vault-none').waitFor()
-    await expectText(page, 'Choose a folder')
-    await expectText(page, 'Connect an agent, or skip it')
+    await expectText(page, 'Get started')
     await capture(app, page, 'onboarding-welcome.png')
 
     await page.getByTestId('open-folder').click()
     await page.getByTestId('vault-choice-default').click()
     // Getting started: a checklist on Home with a progress row in the sidebar; Hide puts it away for good.
     await page.getByTestId('setup').waitFor()
-    await page.getByTestId('tour-skip').click()
     await page.getByTestId('setup-progress').waitFor()
     await capture(app, page, 'onboarding-tour.png')
     await page.getByTestId('setup-hide').click()

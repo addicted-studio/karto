@@ -1477,7 +1477,7 @@ select.text-input {
 
 .setup { margin-bottom: 16px; }
 .setup-head { display: flex; align-items: center; justify-content: space-between; }
-.setup-head h2 { margin: 0; }
+.setup-head h2 { flex: 1; margin: 0; }
 .setup-steps { list-style: none; margin: 10px 0 0; padding: 0; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .setup-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--info-bg); color: var(--info-text); font-size: var(--size-text); }
@@ -2954,11 +2954,16 @@ span.base-link:hover { text-decoration: underline; }
 .switcher-keys kbd { font: inherit; color: var(--muted); }
 
 /* First run: two ways in, then steps done in place. */
-.welcome-choices { flex-direction: row; flex-wrap: wrap; }
-.welcome-choices li { flex: 1 1 230px; display: flex; flex-direction: column; align-items: flex-start; }
-.welcome-choices h2 { margin: 0; font-size: var(--size-text); }
-.welcome-choices p { flex: 1; }
-.welcome-choices li .button-primary, .welcome-choices li .button-secondary { margin-top: 16px; }
+.welcome { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6vh; text-align: center; }
+.welcome h1 { margin: 16px 0 0; }
+.welcome p { max-width: 380px; margin: 8px 0 0; }
+.welcome .button-primary { min-width: 200px; margin-top: 28px; }
+.welcome .welcome-where { margin-top: 14px; color: var(--muted); font-size: var(--size-small); }
+.welcome .text-button { margin-top: 24px; }
+/* Before there is a folder the rest of the window has nothing to show. */
+.app[data-welcome="true"] { grid-template-columns: minmax(0, 1fr); }
+.app[data-welcome="true"] > .main { grid-column: 1; }
+.app[data-welcome="true"] > :is(.sidebar, .activity, .side-toggle, .nav-history) { display: none; }
 /* Two voices only: a bold title, and plain text under it. One filled button per step, no coloured surfaces. */
 .setup-step { border-top: 1px solid var(--border); }
 .setup-mark { flex: none; align-self: flex-start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--faint); border-radius: 50%; color: var(--muted); font-size: var(--size-small); }

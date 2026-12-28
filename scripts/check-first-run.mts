@@ -30,23 +30,14 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 900))
   await page.getByTestId('start-folder').waitFor()
   await shot('welcome')
+  if (await page.locator('.main button:visible').count() !== 2 || await page.getByTestId('nav-home').isVisible()) throw new Error('The first screen offers more than the start and the folder link')
   await page.getByTestId('start-folder').click()
   await page.getByTestId('setup').waitFor()
   if (!existsSync(join(home, 'Karto'))) throw new Error('No Karto folder was made')
-  // The tour comes up by itself once: every stop lights a place that is really there.
-  await page.getByTestId('tour-card').waitFor()
-  await page.getByTestId('machine').waitFor()
-  for (const place of ['Home', 'Tasks', 'Universe', 'Projects', 'Other notes', 'Pocket', 'This Mac']) {
-    await page.locator('#tour-title', { hasText: place }).waitFor()
-    await page.waitForTimeout(300)
-    const light = await page.locator('.tour-light').boundingBox()
-    const card = await page.getByTestId('tour-card').boundingBox()
-    if (!light || light.width < 40 || light.height < 20) throw new Error(`The tour lights nothing for ${place}`)
-    if (!card || (card.x < light.x + light.width && light.x < card.x + card.width && card.y < light.y + light.height && light.y < card.y + card.height)) throw new Error(`The card covers ${place}`)
-    await shot(`tour-${place.toLowerCase().replace(' ', '-')}`)
-    await page.getByTestId('tour-next').click()
-  }
-  await page.getByTestId('tour').waitFor({ state: 'detached' })
+  // One button on the first screen, and connecting an app is what follows it: nothing on top, nothing above.
+  await page.locator('[data-testid="setup-step"][data-step="agent"] [aria-expanded="true"]').waitFor()
+  await page.waitForTimeout(1500)
+  if (await page.getByTestId('tour').count()) throw new Error('The tour covers the first step')
   await shot('home')
   const claude = page.locator('[data-testid="setup-app"][data-client="claude-desktop"]')
   await claude.waitFor()
@@ -88,6 +79,20 @@ try {
   const made = JSON.parse(await call('project_create', { name: 'Photo book', overview: 'Goal: a printed book of forty photos by spring\n\n## Decisions\n\n- Square format' })) as { project_id: string }
   for (const title of ['Choose forty photos', 'Ask two printers for prices', 'Lay out the first ten pages']) await call('task_create', { title, project_id: made.project_id })
   await client.close()
+  // The tour comes up by itself once the last step is done: every stop lights a place that is really there.
+  await page.getByTestId('tour-card').waitFor()
+  await page.getByTestId('machine').waitFor()
+  for (const place of ['Home', 'Tasks', 'Universe', 'Projects', 'Other notes', 'Pocket', 'This Mac']) {
+    await page.locator('#tour-title', { hasText: place }).waitFor()
+    await page.waitForTimeout(300)
+    const light = await page.locator('.tour-light').boundingBox()
+    const card = await page.getByTestId('tour-card').boundingBox()
+    if (!light || light.width < 40 || light.height < 20) throw new Error(`The tour lights nothing for ${place}`)
+    if (!card || (card.x < light.x + light.width && light.x < card.x + card.width && card.y < light.y + light.height && light.y < card.y + card.height)) throw new Error(`The card covers ${place}`)
+    await shot(`tour-${place.toLowerCase().replace(' ', '-')}`)
+    await page.getByTestId('tour-next').click()
+  }
+  await page.getByTestId('tour').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Photo book' }).first().click()
   await page.getByText('Choose forty photos').first().waitFor()
   await shot('project')

@@ -29,6 +29,7 @@ function FirstProject() {
 export function SetupChecklist(props: {
   steps: SetupStep[]
   onHide: () => void
+  onTour: () => void
   onChoose: () => void
   onOpenAgents: () => void
   onRefreshHome: () => void
@@ -87,6 +88,7 @@ export function SetupChecklist(props: {
     <section className="panel setup" data-testid="setup">
       <div className="setup-head">
         <h2>Getting started</h2>
+        <button type="button" className="text-button" data-testid="setup-tour" onClick={props.onTour}>Take the tour</button>
         <button type="button" className="text-button" data-testid="setup-hide" onClick={props.onHide}>Hide</button>
       </div>
       <ol className="setup-steps">
