@@ -1970,6 +1970,7 @@ code {
 .note-editor .cm-line.cm-callout-ok { border-left-color: var(--callout-ok); background: var(--ok-bg); }
 .note-editor .cm-line.cm-callout-danger { border-left-color: var(--callout-danger); background: var(--danger-bg); }
 .note-editor .cm-line.cm-callout-quote { border-left-color: var(--faint); background: var(--neutral-bg); }
+.note-editor .cm-line.cm-quote { padding-left: 14px; border-left: 3px solid var(--line-strong); }
 .note-editor .cm-line.cm-block-id-line { display: none; }
 .note-table-wrap { overflow: auto; margin: 0.8em 0; }
 .note-page table { border-collapse: collapse; width: 100%; font-size: var(--size-text); }
