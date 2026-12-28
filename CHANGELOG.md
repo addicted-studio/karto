@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Notes.** A heading that repeats the note's name is no longer shown twice. The file keeps it. Quotes draw with a line down their side.
 - **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
 
 ## 0.4.2 — 2026-12-27
