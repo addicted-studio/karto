@@ -2975,7 +2975,7 @@ span.base-link:hover { text-decoration: underline; }
 .setup-step-head { display: flex; align-items: center; gap: 12px; padding: 12px 0 8px; }
 .setup .setup-hint { margin: 0; color: var(--muted); }
 .setup .setup-app-row + .setup-hint { padding: 0 0 6px 32px; }
-.setup .setup-message { max-height: 148px; overflow-y: auto; margin: 14px 0 0; padding: 12px 14px; color: var(--text); font-size: var(--size-small); border: 1px solid var(--border); border-radius: 10px; background: var(--bg); white-space: pre-line; user-select: text; }
+.setup .setup-message { max-height: 170px; overflow-y: auto; margin: 14px 0 0; padding: 12px 14px; color: var(--text); font-size: var(--size-small); border: 1px solid var(--border); border-radius: 10px; background: var(--bg); white-space: pre-line; user-select: text; }
 .setup-send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .setup-bring { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); }
 .setup-body > .text-button { margin: 10px 0 0 -4px; }
