@@ -2482,7 +2482,7 @@ span.base-link:hover { text-decoration: underline; }
 }
 
 /* The notes graph. */
-.graph-view { display: flex; flex-direction: column; min-height: 0; }
+.graph-view { display: flex; flex-direction: column; min-height: 100%; }
 .graph-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .graph-tools .segment { margin-left: 0; }
 .graph-tools .segment button { min-width: 36px; padding: 0 10px; }

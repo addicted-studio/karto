@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Universe.** Each project is an island with its name over it, in calmer colours. Names no longer cover each other, and notes with no links stand in rows under the map.
 - **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
 
 ## 0.4.2 — 2026-12-27

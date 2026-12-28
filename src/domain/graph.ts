@@ -182,6 +182,129 @@ export interface LayoutOptions {
 
 export const DEFAULT_LAYOUT: LayoutOptions = { gravity: 0.0016, repulsion: 1500, reach: 160, spring: 55, stiffness: 0.2, damping: 0.7, maxSpeed: 20 }
 
+export const ISLAND_LAYOUT: LayoutOptions = { gravity: 0.004, repulsion: 1000, reach: 70, spring: 22, stiffness: 0.045, damping: 0.7, maxSpeed: 16 }
+
+/** A round place of its own for the notes of one project, or for the linked notes of none (`name` is null). */
+export interface Island {
+  name: string | null
+  x: number
+  y: number
+  r: number
+  count: number
+}
+
+export interface Islands {
+  islands: Island[]
+  /** The island of each note that has one. */
+  home: Map<string, Island>
+  /** Notes with no project and no links, in rows under the map: their places, and the block they fill. */
+  loose: Map<string, { x: number; y: number }>
+  looseBox: { x: number; y: number; width: number; height: number } | null
+}
+
+/** Below this a picture is small enough to read as one piece. */
+const ISLANDS_FROM = 120
+const ISLAND_GAP = 58
+const LOOSE_STEP = 17
+
+/**
+ * Splits a big picture into islands, the largest in the middle, spread to about `aspect` (width over height), so
+ * it fills a wide frame. Null when the notes are few or belong together: then one simulation holds them all.
+ */
+export function layoutIslands(nodes: readonly GraphNode[], aspect: number): Islands | null {
+  if (nodes.length < ISLANDS_FROM) return null
+  const members = new Map<string | null, string[]>()
+  const alone: string[] = []
+  for (const node of nodes) {
+    const name = node.group ?? null
+    if (name === null && node.degree === 0) alone.push(node.path)
+    else members.set(name, [...(members.get(name) ?? []), node.path])
+  }
+  if (members.size < 2) return null
+  const wide = Math.min(3, Math.max(0.5, aspect))
+  const sorted = [...members].sort((left, right) => right[1].length - left[1].length || String(left[0]).localeCompare(String(right[0])))
+  const islands: Island[] = []
+  const home = new Map<string, Island>()
+  for (const [name, paths] of sorted) {
+    const island = { name, count: paths.length, r: 14 + 12.5 * Math.sqrt(paths.length), x: 0, y: 0 }
+    placeIsland(island, islands, wide)
+    islands.push(island)
+    for (const path of paths) home.set(path, island)
+  }
+  const left = Math.min(...islands.map((island) => island.x - island.r))
+  const right = Math.max(...islands.map((island) => island.x + island.r))
+  const bottom = Math.max(...islands.map((island) => island.y + island.r))
+  const loose = new Map<string, { x: number; y: number }>()
+  if (alone.length === 0) return { islands, home, loose, looseBox: null }
+  const columns = Math.max(1, Math.floor((right - left) / LOOSE_STEP) + 1)
+  const y = bottom + ISLAND_GAP * 2
+  alone.forEach((path, index) => loose.set(path, { x: left + (index % columns) * LOOSE_STEP, y: y + Math.floor(index / columns) * LOOSE_STEP }))
+  return { islands, home, loose, looseBox: { x: left, y, width: right - left, height: (Math.ceil(alone.length / columns) - 1) * LOOSE_STEP } }
+}
+
+/** The free place nearest the middle, where nearer counts for more up and down than sideways. */
+function placeIsland(island: Island, placed: readonly Island[], aspect: number): void {
+  if (placed.length === 0) return
+  let best = Infinity
+  for (const other of placed) {
+    const reach = other.r + island.r + ISLAND_GAP
+    for (let turn = 0; turn < 72; turn += 1) {
+      const angle = (turn / 72) * Math.PI * 2
+      const x = other.x + Math.cos(angle) * reach
+      const y = other.y + Math.sin(angle) * reach
+      const cost = Math.hypot((Math.abs(x) + island.r) / aspect, Math.abs(y) + island.r)
+      if (cost >= best || placed.some((item) => Math.hypot(item.x - x, item.y - y) < item.r + island.r + ISLAND_GAP - 0.5)) continue
+      best = cost
+      island.x = x
+      island.y = y
+    }
+  }
+}
+
+/** Seeds every note in its island, or in the rows below; a note that already has a place in it stays there. */
+export function seedIslands(nodes: readonly GraphNode[], plan: Islands, existing: ReadonlyMap<string, Body>): Map<string, Body> {
+  const bodies = new Map<string, Body>()
+  const filled = new Map<Island, number>()
+  for (const node of nodes) {
+    const spot = plan.loose.get(node.path)
+    if (spot) {
+      bodies.set(node.path, { ...spot, vx: 0, vy: 0, pinned: false })
+      continue
+    }
+    const island = plan.home.get(node.path)
+    if (!island) continue
+    const kept = existing.get(node.path)
+    if (kept && Math.hypot(kept.x - island.x, kept.y - island.y) <= island.r) {
+      bodies.set(node.path, kept)
+      continue
+    }
+    const index = filled.get(island) ?? 0
+    filled.set(island, index + 1)
+    const radius = (island.r - 6) * Math.sqrt((index + 0.5) / island.count)
+    bodies.set(node.path, { x: island.x + Math.cos(index * 2.399963) * radius, y: island.y + Math.sin(index * 2.399963) * radius, vx: 0, vy: 0, pinned: false })
+  }
+  return bodies
+}
+
+/** A name on the picture, measured in screen pixels; `x` is its middle, `y` its base line. */
+export interface Label {
+  text: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Keeps the names that do not touch one already kept, so the first in the list win. */
+export function clearLabels<T extends Label>(labels: readonly T[], gap = 6): T[] {
+  const kept: T[] = []
+  for (const label of labels) {
+    const free = kept.every((other) => Math.abs(label.x - other.x) >= (label.width + other.width) / 2 + gap || label.y - label.height >= other.y + gap / 2 || other.y - other.height >= label.y + gap / 2)
+    if (free) kept.push(label)
+  }
+  return kept
+}
+
 /** Seeds each node on a spiral, so the first frames are not one pile; existing bodies keep their place. */
 export function seedBodies(nodes: readonly GraphNode[], existing: ReadonlyMap<string, Body>): Map<string, Body> {
   const bodies = new Map<string, Body>()
@@ -202,10 +325,13 @@ export function seedBodies(nodes: readonly GraphNode[], existing: ReadonlyMap<st
  * One step of the simulation; returns the largest movement, so the caller can stop when it settles. `heat`
  * (1 down to 0) scales how far a note may move in the step: the caller cools it so a crowded picture comes to rest.
  * Repulsion is looked up through a grid of `reach`-sized cells, so a step costs about the number of notes
- * times their near neighbours, not the square of the notes.
+ * times their near neighbours, not the square of the notes. With a `plan` every note keeps to its island.
  */
-export function stepLayout(bodies: Map<string, Body>, edges: readonly GraphEdge[], options: LayoutOptions = DEFAULT_LAYOUT, heat = 1): number {
-  const list = [...bodies.values()]
+export function stepLayout(bodies: Map<string, Body>, edges: readonly GraphEdge[], options: LayoutOptions = DEFAULT_LAYOUT, heat = 1, plan: Islands | null = null): number {
+  const homes = new Map<Body, Island>()
+  if (plan) for (const [path, island] of plan.home) { const body = bodies.get(path); if (body) homes.set(body, island) }
+  // The rows of loose notes stand still, so they take no part.
+  const list = plan ? [...homes.keys()] : [...bodies.values()]
   const reach = Math.max(1, options.reach)
   const reach2 = reach * reach
   const cells = new Map<number, number[]>()
@@ -260,7 +386,8 @@ export function stepLayout(bodies: Map<string, Body>, edges: readonly GraphEdge[
   for (const edge of edges) {
     const a = bodies.get(edge.from)
     const b = bodies.get(edge.to)
-    if (!a || !b) continue
+    // A link between islands is drawn but does not pull, or the islands would run together again.
+    if (!a || !b || (plan && homes.get(a) !== homes.get(b))) continue
     const dx = b.x - a.x
     const dy = b.y - a.y
     const distance = Math.max(1, Math.sqrt(dx * dx + dy * dy))
@@ -287,8 +414,11 @@ export function stepLayout(bodies: Map<string, Body>, edges: readonly GraphEdge[
     }
     // A note with no links is held more loosely, so the linked ones keep the middle and the rest ring them.
     const hold = degree.has(body) ? options.gravity : options.gravity * 0.45
-    body.vx = (body.vx - body.x * hold) * options.damping
-    body.vy = (body.vy - body.y * hold) * options.damping
+    const island = homes.get(body)
+    const cx = island?.x ?? 0
+    const cy = island?.y ?? 0
+    body.vx = (body.vx - (body.x - cx) * hold) * options.damping
+    body.vy = (body.vy - (body.y - cy) * hold) * options.damping
     const speed = Math.hypot(body.vx, body.vy)
     const limit = options.maxSpeed * heat
     if (speed > limit) {
@@ -297,6 +427,13 @@ export function stepLayout(bodies: Map<string, Body>, edges: readonly GraphEdge[
     }
     body.x += body.vx
     body.y += body.vy
+    if (island) {
+      const out = Math.hypot(body.x - island.x, body.y - island.y) / island.r
+      if (out > 1) {
+        body.x = island.x + (body.x - island.x) / out
+        body.y = island.y + (body.y - island.y) / out
+      }
+    }
     moved = Math.max(moved, Math.abs(body.vx), Math.abs(body.vy))
   }
   return moved

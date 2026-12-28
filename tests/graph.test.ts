@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph, filterGraph, layoutBounds, localGraph, seedBodies, stepLayout, withProjects, type GraphEdge } from '../src/domain/graph'
+import { ISLAND_LAYOUT, buildGraph, clearLabels, filterGraph, layoutBounds, layoutIslands, localGraph, seedBodies, seedIslands, stepLayout, withProjects, type GraphEdge, type GraphNode } from '../src/domain/graph'
 
 const NOTES = [
   { path: '00-MOC.md', title: 'MOC' },
@@ -82,5 +82,41 @@ describe('notes graph', () => {
     expect(node('business/projects/daisy/plan.md').group).toBe('Daisy')
     expect(node('business/projects/gear.md').group).toBeNull()
     expect(filterGraph(joined, 'daisy').nodes.map((item) => item.path)).toContain('business/projects/daisy/plan.md')
+  })
+})
+
+describe('a big graph as islands', () => {
+  const sizes: Array<[string | null, number]> = [['Aurora', 300], [null, 400], ['Lighthouse', 90], ['Clay', 12], ['Radio', 1]]
+  const nodes: GraphNode[] = sizes.flatMap(([group, count]) => Array.from({ length: count }, (_, index) => ({ path: `${group ?? 'other'}/${index}.md`, title: String(index), group, degree: 1 })))
+  const alone: GraphNode[] = Array.from({ length: 200 }, (_, index) => ({ path: `alone/${index}.md`, title: String(index), group: null, degree: 0 }))
+  const edges: GraphEdge[] = nodes.filter((node) => !node.path.endsWith('/0.md')).flatMap((node, index) => [{ from: node.path, to: node.path.replace(/\d+\.md$/, '0.md') }, { from: node.path, to: nodes[(index * 37) % nodes.length]!.path }])
+
+  it('gives each project a place that touches no other, wider than tall for a wide frame', () => {
+    const plan = layoutIslands([...nodes, ...alone], 2)!
+    expect(plan.islands.map((island) => island.count)).toEqual([400, 300, 90, 12, 1])
+    for (const a of plan.islands) for (const b of plan.islands) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r)
+    const wide = Math.max(...plan.islands.map((item) => item.x + item.r)) - Math.min(...plan.islands.map((item) => item.x - item.r))
+    const tall = Math.max(...plan.islands.map((item) => item.y + item.r)) - Math.min(...plan.islands.map((item) => item.y - item.r))
+    expect(wide).toBeGreaterThan(tall)
+    expect(plan.loose.size).toBe(200)
+    for (const spot of plan.loose.values()) expect(plan.islands.every((island) => spot.y > island.y + island.r)).toBe(true)
+  })
+
+  it('keeps every note in its island and the loose ones still', () => {
+    const plan = layoutIslands([...nodes, ...alone], 2)!
+    const bodies = seedIslands([...nodes, ...alone], plan, new Map())
+    for (let step = 0; step < 120; step += 1) stepLayout(bodies, edges, ISLAND_LAYOUT, Math.max(0.05, 1 - step / 120), plan)
+    for (const [path, island] of plan.home) expect(Math.hypot(bodies.get(path)!.x - island.x, bodies.get(path)!.y - island.y)).toBeLessThanOrEqual(island.r + 0.001)
+    for (const [path, spot] of plan.loose) expect(bodies.get(path)).toMatchObject(spot)
+  })
+
+  it('leaves a small folder, or one with a single project, in one piece', () => {
+    expect(layoutIslands(nodes.slice(0, 50), 2)).toBeNull()
+    expect(layoutIslands(nodes.slice(0, 300), 2)).toBeNull()
+  })
+
+  it('drops a name that would cover one before it', () => {
+    const label = (text: string, x: number, y: number) => ({ text, x, y, width: 80, height: 12 })
+    expect(clearLabels([label('first', 0, 0), label('over it', 50, 4), label('beside', 100, 0), label('below', 0, 20)]).map((item) => item.text)).toEqual(['first', 'beside', 'below'])
   })
 })
