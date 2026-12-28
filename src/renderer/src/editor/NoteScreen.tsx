@@ -9,6 +9,7 @@ import { createNoteEditorState } from '../../../domain/editor-document'
 import { entryLabel } from '../../../shared/note-label'
 import type { NoteResult, NoteVersionInfo, NoteWriteResult } from '../../../shared/ipc'
 import type { RevisionStamp } from '../../../shared/tasks'
+import { firstShown, hideTitleLine, renameTitleLine } from './title-line'
 import { livePreview, noteLinkFacet, tagSearchFacet } from './live-preview'
 import { MediaView } from './rich'
 import { imageEmbedPath, mediaKind } from '../../../shared/images'
@@ -291,8 +292,13 @@ export function NoteScreen(props: {
       setTitle(titleFor(props.path))
       return
     }
+    // The heading that repeats the name is out of sight, so it follows the name.
+    const headingBack = editorRef.current ? renameTitleLine(editorRef.current, nextTitle) : null
     await flushNow()
-    if (blocked.current || !revisionRef.current) return
+    if (blocked.current || !revisionRef.current) {
+      headingBack?.()
+      return
+    }
     // A page takes its folder, its place in its parent's order and the links to it along.
     const result = page
       ? await window.flow.renamePage({ relativePath: props.path, nextTitle, expected: revisionRef.current })
@@ -318,6 +324,7 @@ export function NoteScreen(props: {
       return
     }
     if (result.code === 'unchanged') return
+    headingBack?.()
     setTitle(titleFor(props.path))
     setBanner(result.message ?? 'The note could not be renamed')
   }
@@ -647,6 +654,7 @@ export function NoteScreen(props: {
             onPageInside={page ? (view, from, to) => pageInsideRef.current(view, from, to) : undefined}
             text={note.text}
             notePath={props.path}
+            title={isRoot && here ? here.title : titleFor(props.path)}
             source={source}
             heading={props.heading ?? null}
             onOpenLink={props.onOpenLink}
@@ -818,6 +826,8 @@ function NoteCrumb(props: { path: string; onOpenFolder?: (relativePath: string) 
 function WritingEditor(props: {
   text: string
   notePath: string
+  /** The name shown above the text. */
+  title: string
   source: boolean
   heading: string | null
   onOpenLink?: (target: string) => void
@@ -849,7 +859,7 @@ function WritingEditor(props: {
         // A crashed extension is otherwise reported through window.onerror only; say so in the console.
         EditorView.exceptionSink.of((error) => console.error('Editor extension failed:', error)),
         syntaxHighlighting(noteHighlight),
-        ...(props.source ? [] : [livePreview(props.notePath), slashMenu(), formatToolbar()]),
+        ...(props.source ? [] : [hideTitleLine(props.text, props.title), livePreview(props.notePath), slashMenu(), formatToolbar()]),
         ...(props.onOpenLink ? [noteLinkFacet.of(props.onOpenLink)] : []),
         ...(props.onTag ? [tagSearchFacet.of(props.onTag)] : []),
         ...(props.onPageInside ? [pageInsideFacet.of(props.onPageInside)] : []),
@@ -888,6 +898,8 @@ function WritingEditor(props: {
         }),
       ]),
     })
+    const start = firstShown(view.state)
+    if (start > 0) view.dispatch({ selection: { anchor: start } })
     onView.current(view)
     if (props.heading) {
       const line = headingLine(props.text, props.heading)

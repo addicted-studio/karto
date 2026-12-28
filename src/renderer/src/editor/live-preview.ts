@@ -866,6 +866,7 @@ function buildDecorations(view: EditorView): DecorationSet {
   const frontmatter = frontmatterEnd(state)
   const hideProperties = frontmatter !== null && !revealed(state, 0, frontmatter)
   void selection
+  const callouts = calloutLineNumbers(state, view)
   for (const range of view.visibleRanges) {
     const skip = hideProperties ? frontmatter ?? 0 : 0
     collectWiki(state, range.from, range.to, skip, spans)
@@ -920,6 +921,11 @@ function buildDecorations(view: EditorView): DecorationSet {
           if (!revealed(state, parent.from, parent.to)) push(spans, node.from, node.to, Decoration.replace({}))
           return
         }
+        if (node.name === 'QuoteMark') {
+          const line = state.doc.lineAt(node.from)
+          if (!callouts.has(line.number) && !revealed(state, line.from, line.to)) push(spans, node.from, consumeOneSpace(state, node.to), Decoration.replace({}))
+          return
+        }
         if (node.name === 'ListMark') {
           const mark = state.sliceDoc(node.from, node.to)
           if ((mark === '-' || mark === '*' || mark === '+') && !revealed(state, node.from, node.to)) {
@@ -952,8 +958,10 @@ function buildLineDecorations(view: EditorView): DecorationSet {
   const spans: LineSpan[] = []
   const state = view.state
   const frontmatter = frontmatterEnd(state) ?? 0
+  const callouts = calloutLineNumbers(state, view)
   for (const range of view.visibleRanges) {
     collectCalloutLines(state, range.from, range.to, frontmatter, spans)
+    collectQuoteLines(state, range.from, range.to, frontmatter, callouts, spans)
     collectHiddenBlockIdLines(state, range.from, range.to, frontmatter, spans)
     collectTableLines(state, range.from, range.to, spans)
     collectRuleLines(state, range.from, range.to, frontmatter, spans)
@@ -1455,6 +1463,31 @@ function collectCalloutLines(state: EditorState, from: number, to: number, skipU
   }
 }
 
+/** The lines that belong to a callout; the rest of the `>` lines are plain quotes. */
+function calloutLineNumbers(state: EditorState, view: EditorView): Set<number> {
+  const numbers = new Set<number>()
+  for (const range of view.visibleRanges) for (const block of calloutBlocks(state, range.from, range.to)) for (const line of block.lines) numbers.add(line)
+  return numbers
+}
+
+/** A plain `>` quote draws as a line down its side; the marks come back when the line is revealed. */
+function collectQuoteLines(state: EditorState, from: number, to: number, skipUntil: number, callouts: ReadonlySet<number>, spans: LineSpan[]): void {
+  syntaxTree(state).iterate({
+    from,
+    to,
+    enter(node) {
+      if (node.name !== 'Blockquote') return node.name === 'Document' || node.name === 'ListItem' || node.name === 'BulletList' || node.name === 'OrderedList'
+      const last = state.doc.lineAt(node.to).number
+      for (let number = state.doc.lineAt(node.from).number; number <= last; number += 1) {
+        const line = state.doc.line(number)
+        if (line.from < skipUntil || callouts.has(number) || revealed(state, line.from, line.to)) continue
+        spans.push({ at: line.from, decoration: Decoration.line({ class: 'cm-quote' }) })
+      }
+      return false
+    },
+  })
+}
+
 function collectHiddenBlockIdLines(state: EditorState, from: number, to: number, skipUntil: number, spans: LineSpan[]): void {
   let lineNumber = state.doc.lineAt(Math.max(from, skipUntil)).number
   const end = state.doc.lineAt(Math.max(from, to - 1)).number
@@ -1515,6 +1548,11 @@ function frontmatterEnd(state: EditorState): number | null {
     if (state.doc.line(line).text.trim() === '---') return state.doc.line(line).to
   }
   return null
+}
+
+/** The one space that belongs to a `>`; the rest is the text's own indent. */
+function consumeOneSpace(state: EditorState, to: number): number {
+  return state.sliceDoc(to, to + 1) === ' ' ? to + 1 : to
 }
 
 function consumeSpace(state: EditorState, to: number): number {
