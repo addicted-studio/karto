@@ -5,6 +5,9 @@
 - **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
 - **This Mac.** One click on the agents line shows every open agent, the working ones first. Each one is called by the name of its chat, not by its folder.
 - **One Karto at a time.** Opening Karto again shows the one already open. Opened from the disk image, it offers to move to Applications.
+- **First run.** One button to start. Then two steps: connect your AI app and send it one message. The agent takes the rules from your folder, brings in what it already knows about you and asks about the rest.
+- **Moving in.** The agent asks where you kept notes before and offers to move them. Import from Notion and ChatGPT is also in Settings › Bring your notes.
+- **Agents know what Karto can do.** Ask for a content plan, a tracker, a client list or a mind map, and a connected agent makes it with Karto's own board, calendar, table or canvas. A new tool, `karto_guide`, gives it the steps, and agents can now make views (`.base` files).
 
 ## 0.4.2 — 2026-12-27
 

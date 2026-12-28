@@ -1,3 +1,4 @@
+import appIcon from '../assets/karto-icon.png'
 import { setSideBlock, useSideBlock } from './side-blocks'
 import type { ProjectPageProps } from '../tasks/ProjectPage'
 import { navigate } from './navigate'
@@ -15,6 +16,7 @@ import { InboxScreen, TaskDetail } from '../tasks/TaskDetail'
 import { ReviewScreen } from '../tasks/ReviewScreen'
 import { NoteScreen, type PageView } from '../editor/NoteScreen'
 import { SetupChecklist } from '../today/Setup'
+import { BringNotes } from '../today/BringNotes'
 import type { SetupStep } from '../../../domain/onboarding'
 import { BaseScreen } from '../bases/BaseScreen'
 import { GraphScreen } from '../graph/GraphScreen'
@@ -102,6 +104,7 @@ export function MainView(props: {
         onRetry={props.onRetry}
         onShowSetup={props.onShowSetup}
         onTour={props.onTour}
+        onRefreshHome={props.onRefreshHome}
         onTheme={props.onTheme}
         onReminders={props.onReminders}
       />
@@ -189,6 +192,7 @@ export function MainView(props: {
         onOpenBoard={props.onOpenBoard}
         setup={props.setup}
         onSetupHide={props.onSetupHide}
+        onTour={props.onTour}
         onChoose={props.onChoose}
         onOpenAgents={props.onOpenAgents}
         onOpenMeetings={props.onOpenMeetings}
@@ -307,24 +311,14 @@ export function MainView(props: {
 
 function NoVault(props: { busy: boolean; onStart: () => void; onChoose: () => void }) {
   return (
-    <StateScreen
-      title="Welcome to Karto"
-      body="Your notes and tasks live in a folder on this Mac, and your AI apps work with them"
-      testId="vault-none"
-    >
-      <ul className="choice-list welcome-choices">
-        <li>
-          <h2>Start fresh</h2>
-          <p>A new folder named Karto in your home folder</p>
-          <button type="button" className="button-primary" data-testid="start-folder" onClick={props.onStart} disabled={props.busy}>Create my folder</button>
-        </li>
-        <li>
-          <h2>I have notes</h2>
-          <p>An Obsidian vault or any folder with Markdown files</p>
-          <button type="button" className="button-secondary" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>Open folder</button>
-        </li>
-      </ul>
-    </StateScreen>
+    <div className="welcome" data-testid="vault-none">
+      <img src={appIcon} width={96} height={96} alt="" />
+      <h1>Welcome to Karto</h1>
+      <p>Keep your notes and tasks in one place, and let your AI apps work with them</p>
+      <button type="button" className="button-primary" data-testid="start-folder" onClick={props.onStart} disabled={props.busy}>Get started</button>
+      <p className="welcome-where">Karto makes a folder named Karto in your home folder</p>
+      <button type="button" className="text-button" data-testid="open-folder" onClick={props.onChoose} disabled={props.busy}>Use a folder I already have</button>
+    </div>
   )
 }
 
@@ -360,6 +354,7 @@ function HomeView(props: {
   onOpenBoard: (boardId: string) => void
   setup: SetupStep[] | null
   onSetupHide: () => void
+  onTour: () => void
   onChoose: () => void
   onOpenAgents: () => void
   onOpenMeetings: () => void
@@ -379,7 +374,9 @@ function HomeView(props: {
         setup={props.setup ? (
           <SetupChecklist
             steps={props.setup}
+            folder={props.session.path ?? ''}
             onHide={props.onSetupHide}
+            onTour={props.onTour}
             onChoose={props.onChoose}
             onOpenAgents={props.onOpenAgents}
             onRefreshHome={props.onRefreshHome}
@@ -474,6 +471,7 @@ function SettingsView(props: {
   onRetry: () => void
   onShowSetup: () => void
   onTour: () => void
+  onRefreshHome: () => void
   onTheme: (theme: ThemeChoice) => void
   onReminders: (reminders: { morning: boolean; afternoon: boolean }) => void
 }) {
@@ -532,6 +530,12 @@ function SettingsView(props: {
             <button type="button" className="button-secondary" data-testid="take-tour" onClick={props.onTour}>Take the tour</button>
             <button type="button" className="button-secondary" data-testid="show-setup" onClick={props.onShowSetup}>Show the steps</button>
           </div>
+        </section>
+      ) : null}
+      {props.session.state === 'ready' ? (
+        <section className="panel" data-testid="settings-bring">
+          <h2>Bring your notes</h2>
+          <div className="button-row"><BringNotes look="button-secondary" onChoose={props.onChoose} onRefreshHome={props.onRefreshHome} /></div>
         </section>
       ) : null}
       <LinkPreviewSetting />

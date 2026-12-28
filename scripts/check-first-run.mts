@@ -1,6 +1,6 @@
 /**
  * The first run of a new person, in the real app with a home folder of its own: create the folder, connect an app,
- * let it call through the config Karto wrote, save rules, and see each step tick. Nothing outside the
+ * copy the message, let the app call through the config Karto wrote, and see each step tick. Nothing outside the
  * temporary home is touched. Needs `npm run build`. Screenshots go to the folder given as the argument.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -30,10 +30,49 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 900))
   await page.getByTestId('start-folder').waitFor()
   await shot('welcome')
+  if (await page.locator('.main button:visible').count() !== 2 || await page.getByTestId('nav-home').isVisible()) throw new Error('The first screen offers more than the start and the folder link')
   await page.getByTestId('start-folder').click()
   await page.getByTestId('setup').waitFor()
   if (!existsSync(join(home, 'Karto'))) throw new Error('No Karto folder was made')
-  // The tour comes up by itself once: every stop lights a place that is really there.
+  // One button on the first screen, and connecting an app is what follows it: nothing on top, nothing above.
+  await page.getByTestId('setup-copy').waitFor()
+  await page.waitForTimeout(1500)
+  if (await page.getByTestId('tour').count()) throw new Error('The tour covers the first step')
+  await shot('home')
+  const claude = page.locator('[data-testid="setup-app"][data-client="claude-desktop"]')
+  await claude.waitFor()
+  await claude.getByTestId('setup-connect').click()
+  await claude.getByTestId('setup-reload').waitFor()
+  await shot('connected')
+  // The message names the folder, and the rules it sends the agent to are there.
+  await page.getByTestId('setup-copy').click()
+  await page.getByTestId('setup-copy').getByText('Copied').waitFor()
+  for (let tries = 0; tries < 20 && !existsSync(join(home, 'Karto/AGENTS.md')); tries += 1) await page.waitForTimeout(250)
+  const message = await app.evaluate(({ clipboard }) => clipboard.readText())
+  if (!message.includes(join(home, 'Karto')) || !existsSync(join(home, 'Karto/AGENTS.md'))) throw new Error('The message leads nowhere')
+  await shot('copied')
+
+  // Karto wrote this config; run exactly what it says, as Claude would.
+  const config = JSON.parse(readFileSync(join(home, 'Library/Application Support/Claude/claude_desktop_config.json'), 'utf8')) as { mcpServers: { karto: { command: string; args: string[] } } }
+  const client = new Client({ name: 'first-run', version: '1.0.0' })
+  await client.connect(new StdioClientTransport(config.mcpServers.karto))
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<string> => {
+    const result = await client.callTool({ name, arguments: args }) as { content: Array<{ text: string }>; isError?: boolean }
+    if (result.isError) throw new Error(`${name}: ${result.content[0]?.text}`)
+    return result.content[0]!.text
+  }
+  console.log(await call('karto_ping'))
+  await page.locator('[data-step="agent"][data-done="true"]').waitFor()
+  await shot('agent-in')
+
+  // The agent reads the rules and writes the first note into a folder that did not exist when it was connected.
+  if (!(await call('vault_read', { path: 'AGENTS.md' })).includes('How to work in my Karto')) throw new Error('The rules did not reach the agent')
+  console.log(await call('propose_note', { path: 'Ideas/First.md', content: '# First\n', reason: 'The first note' }))
+  if (!existsSync(join(home, 'Karto/Ideas/First.md'))) throw new Error('The note was not written')
+  const made = JSON.parse(await call('project_create', { name: 'Photo book', overview: 'Goal: a printed book of forty photos by spring\n\n## Decisions\n\n- Square format' })) as { project_id: string }
+  for (const title of ['Choose forty photos', 'Ask two printers for prices', 'Lay out the first ten pages']) await call('task_create', { title, project_id: made.project_id })
+  await client.close()
+  // The tour comes up by itself once the last step is done: every stop lights a place that is really there.
   await page.getByTestId('tour-card').waitFor()
   await page.getByTestId('machine').waitFor()
   for (const place of ['Home', 'Tasks', 'Universe', 'Projects', 'Other notes', 'Pocket', 'This Mac']) {
@@ -47,51 +86,11 @@ try {
     await page.getByTestId('tour-next').click()
   }
   await page.getByTestId('tour').waitFor({ state: 'detached' })
-  await shot('home')
-  const claude = page.locator('[data-testid="setup-app"][data-client="claude-desktop"]')
-  await claude.waitFor()
-  await shot('apps')
-  await claude.getByTestId('setup-connect').click()
-  await claude.getByTestId('agent-finish').waitFor()
-  await shot('connected')
-
-  // Karto wrote this config; run exactly what it says, as Claude would.
-  const config = JSON.parse(readFileSync(join(home, 'Library/Application Support/Claude/claude_desktop_config.json'), 'utf8')) as { mcpServers: { karto: { command: string; args: string[] } } }
-  const client = new Client({ name: 'first-run', version: '1.0.0' })
-  await client.connect(new StdioClientTransport(config.mcpServers.karto))
-  const call = async (name: string, args: Record<string, unknown> = {}): Promise<string> => {
-    const result = await client.callTool({ name, arguments: args }) as { content: Array<{ text: string }>; isError?: boolean }
-    if (result.isError) throw new Error(`${name}: ${result.content[0]?.text}`)
-    return result.content[0]!.text
-  }
-  console.log(await call('karto_ping'))
-  await page.locator('[data-step="agent"][data-done="true"]').waitFor()
-  await page.getByTestId('rules-about').fill('I am a photographer in Lisbon. Now: a photo book and two weddings')
-  await shot('rules')
-  await page.getByTestId('setup-open-notes').click()
-  await shot('notes')
-  await page.getByTestId('setup-open-rules').click()
-  await page.getByTestId('rules-full').click()
-  await page.getByTestId('rules-full').scrollIntoViewIfNeeded()
-  await shot('rules-full')
-  await page.getByTestId('rules-save').click()
-  await page.locator('[data-step="rules"][data-done="true"]').waitFor()
-  await shot('rules-saved')
-
-  // The agent reads the rules and writes the first note into a folder that did not exist when it was connected.
-  if (!(await call('vault_read', { path: 'AGENTS.md' })).includes('photographer')) throw new Error('The rules did not reach the agent')
-  console.log(await call('propose_note', { path: 'Ideas/First.md', content: '# First\n', reason: 'The first note' }))
-  if (!existsSync(join(home, 'Karto/Ideas/First.md'))) throw new Error('The note was not written')
-  await page.getByTestId('setup-drag').waitFor()
-  await page.locator('[data-testid="pocket-item"][data-name^="AGENTS"]').waitFor()
-  await shot('first-project')
-  const made = JSON.parse(await call('project_create', { name: 'Photo book', overview: 'Goal: a printed book of forty photos by spring\n\n## Decisions\n\n- Square format' })) as { project_id: string }
-  for (const title of ['Choose forty photos', 'Ask two printers for prices', 'Lay out the first ten pages']) await call('task_create', { title, project_id: made.project_id })
-  await client.close()
   await page.getByRole('button', { name: 'Photo book' }).first().click()
   await page.getByText('Choose forty photos').first().waitFor()
   await shot('project')
   await page.getByTestId('nav-settings').click()
+  await page.getByTestId('settings-bring').getByTestId('setup-notion').waitFor()
   await page.getByTestId('side-mac').scrollIntoViewIfNeeded()
   await shot('settings-side')
   await page.getByTestId('side-mac').click()

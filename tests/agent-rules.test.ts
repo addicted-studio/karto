@@ -22,7 +22,7 @@ describe('the user’s rules for agents', () => {
     const root = folder()
     expect(readRules(root)).toBeNull()
     expect(createRules(root, withAbout(STARTER_RULES, ' '))).toEqual({ ok: true, message: null })
-    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('About me')
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('## About me')
     expect(readRules(root)).toContain('- Answer in my language')
     expect(STARTER_RULES.length).toBeLessThan(RULES_PING_LIMIT - 2000)
   })

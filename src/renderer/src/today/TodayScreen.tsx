@@ -60,8 +60,8 @@ export function TodayScreen(props: { tick: number; onOpenTask: (taskId: string) 
         </div>
       </header>
       {props.folderNote ? <p className="vault-note" data-testid="vault-path-note">{props.folderNote}</p> : null}
-      <CaptureBox onOpenPath={props.onOpenPath} onOpenTask={props.onOpenTask} />
       {props.setup ?? null}
+      <CaptureBox onOpenPath={props.onOpenPath} onOpenTask={props.onOpenTask} />
       <WaitingPanel onOpenTask={props.onOpenTask} />
       <section className="panel today-tasks" data-testid="today-tasks" data-count={items.length}>
         <div className="panel-heading">

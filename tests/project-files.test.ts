@@ -40,6 +40,7 @@ describe('a project’s files', () => {
     expect(ownerOf(projects, 'business/decisions/2026-10-13-atlas-devices.md')).toBeNull()
     expect(mayChange(projects, 'c', 'Projects/Atlas/Journal.md')).toBe(true)
     expect(mayWrite('Daily/2026-11-26.md')).toBe(true)
+    expect(mayWrite('Projects/Atlas/Content plan.base')).toBe(true)
     expect(mayWrite('Tasks/x.md') || mayWrite('templates/t.md') || mayWrite('.karto/x.md') || mayWrite('a/../b.md')).toBe(false)
     expect(mayChange(projects, 'd', 'Projects/Atlas/Journal.md')).toBe(false)
     for (const path of ['Projects/Atlas/AGENTS.md', 'Projects/Atlas/CLAUDE.local.md', 'Projects/Atlas/run.sh', 'business/decisions/2026-10-13-atlas-devices.md', 'Tasks/atlas.md', '../Atlas/x.md']) expect(mayChange(projects, 'c', path), path).toBe(false)
