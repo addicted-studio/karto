@@ -36,6 +36,7 @@ import { sampleMachine, stopBuilds } from './machine'
 import { itemText } from '../sources/scan'
 import { startMcpServer, type McpServerHandle } from '../mcp/server'
 import { applyShellPath } from './shell-path'
+import { bundleOf, isReadOnlyPlace, leaveDiskImage } from './one-copy'
 import { oldKeychainPassword, OLD_NAMES, renameFromOldNames, resealFiles } from './renamed'
 
 // Karto was Flow: its folder, the notes folder named Flow and the `.flow` inside move once, before anything opens them.
@@ -457,7 +458,21 @@ if (process.env.FLOW_E2E === '1' && typeof process.env.FLOW_SETTINGS_DIR === 'st
   app.setPath('userData', join(resolveSettingsDirectory(), 'window-profile'))
 }
 
+// Asked for only after the move from Flow above, because the lock creates Karto's folder. A run with its own
+// settings folder (tests, checks) may stand beside the person's Karto.
+const onlyOne = app.isPackaged && !smokeMode && !process.env.FLOW_SETTINGS_DIR
+const first = !onlyOne || app.requestSingleInstanceLock()
+let bringForward: (() => BrowserWindow) | null = null
+if (first) app.on('second-instance', () => bringForward?.())
+else app.exit(0)
+
 app.whenReady().then(() => {
+  if (!first) return
+  if (onlyOne && process.platform === 'darwin' && isReadOnlyPlace(bundleOf(app.getPath('exe')))) {
+    // Let go, so the copy in Applications can open whichever way the person starts it.
+    app.releaseSingleInstanceLock()
+    return leaveDiskImage()
+  }
   // Keys still sealed under Flow's Keychain entry are sealed again under Karto's; the Mac asks once to allow it.
   if (app.isPackaged && process.platform === 'darwin' && !process.env.FLOW_SETTINGS_DIR && safeStorage.isEncryptionAvailable()) {
     const directory = resolveSettingsDirectory()
@@ -612,17 +627,29 @@ app.whenReady().then(() => {
   setTimeout(() => void controller.snapshotTick(), 20_000)
   setInterval(() => void controller.snapshotTick(), 10 * 60_000)
   registerVaultIpc(controller)
-  // ⌥Space anywhere on the Mac: Karto comes forward with the capture box open.
-  const bringForward = (): void => {
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
+  // The window may have been closed while Karto stayed in the Dock; then a new one opens.
+  const forward = (): BrowserWindow => {
+    let open = BrowserWindow.getAllWindows()[0]
+    if (!open) {
+      open = createWindow()
+      attachClose(open)
+      loadWindow(open)
+    }
+    if (open.isMinimized()) open.restore()
+    open.show()
+    app.focus({ steal: true })
+    open.focus()
+    return open
   }
+  bringForward = forward
+  const forwardWith = (channel: string): void => {
+    const { webContents } = forward()
+    if (webContents.isLoading()) webContents.once('did-finish-load', () => webContents.send(channel))
+    else webContents.send(channel)
+  }
+  // ⌥Space anywhere on the Mac: Karto comes forward with the capture box open.
   if (!process.env.FLOW_E2E) {
-    const registered = globalShortcut.register('Alt+Space', () => {
-      bringForward()
-      window.webContents.send(IPC.captureRequest)
-    })
+    const registered = globalShortcut.register('Alt+Space', () => forwardWith(IPC.captureRequest))
     if (!registered) console.warn('Karto: the ⌥Space shortcut is taken by another app')
   }
   // The day's reminders: checked once a minute, each fired once a day, only while Karto runs.
@@ -636,10 +663,7 @@ app.whenReady().then(() => {
     const summary = await controller.todaySummary()
     const title = kind === 'morning' ? (summary.count === 0 ? 'Nothing is due today' : `Your tasks for today: ${summary.count}`) : (summary.open === 0 ? 'Today is clear' : `Still open today: ${summary.open}`)
     const notice = new Notification({ title, body: summary.titles.join(' · '), silent: false })
-    notice.on('click', () => {
-      bringForward()
-      window.webContents.send(IPC.showToday)
-    })
+    notice.on('click', () => forwardWith(IPC.showToday))
     notice.show()
   }
   if (!process.env.FLOW_E2E) setInterval(() => void tick(), 60_000)
