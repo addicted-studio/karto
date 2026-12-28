@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { notionDestination } from '../src/domain/onboarding'
 import { titleLine } from '../src/domain/title-line'
 
 /** What is left in sight. */
@@ -33,5 +34,28 @@ describe('a heading that repeats the name of the note', () => {
     const text = '# Maps\n\nText'
     const line = titleLine(text, 'Maps')!
     expect(text.slice(line.textFrom, line.textTo)).toBe('Maps')
+  })
+
+  it('is found in a Notion export, whose file names lose some marks', () => {
+    const id = '0123456789abcdef0123456789abcdef'
+    const nameOf = (file: string): string => notionDestination(`Export/${file} ${id}.md`)!.split('/').pop()!.replace(/\.md$/, '')
+    for (const [heading, file] of [
+      ['Garden', 'Garden'],
+      ['Garden: what’s next?', 'Garden what’s next'],
+      ['Garden: what’s next?', 'Garden whats next'],
+      ['Seeds/Bulbs', 'Seeds Bulbs'],
+      ['Seeds/Bulbs', 'SeedsBulbs'],
+      ['Beds (north) - spring', 'Beds north spring'],
+      ['Beds (north) - spring', 'Beds north  spring'],
+      ['2027-03-01', '2027 03 01'],
+    ] as const) expect(shown(`# ${heading}\n\nText`, nameOf(file)), `${heading} in ${file}`).toBe('Text')
+  })
+
+  it('is found in the main note of a project whose name a file cannot hold', () => {
+    expect(shown('# Garden: north/south\n\nText', 'Garden- north-south')).toBe('Text')
+  })
+
+  it('stays when the file name lost something that matters', () => {
+    for (const [heading, name] of [['C++', 'C'], ['Budget 1.5', 'Budget 15'], ['?', '!'], ['A long name that Notion cut short', 'A long name that Notion']] as const) expect(titleLine(`# ${heading}\n\nText`, name), heading).toBeNull()
   })
 })
