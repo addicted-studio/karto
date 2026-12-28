@@ -4,6 +4,7 @@
 
 - **Updates.** When a new version is downloaded, the sidebar says so, with Restart and a link to what changed. Karto still never restarts by itself.
 - **This Mac.** One click on the agents line shows every open agent, the working ones first. Each one is called by the name of its chat, not by its folder.
+- **One Karto at a time.** Opening Karto again shows the one already open. Opened from the disk image, it offers to move to Applications.
 
 ## 0.4.2 — 2026-12-27
 
