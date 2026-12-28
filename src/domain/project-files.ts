@@ -135,10 +135,10 @@ export function steersAgents(path: string): boolean {
   return /^(agents|claude|gemini)(\.[a-z]+)*\.md$/.test(name) || name.startsWith('.')
 }
 
-/** Whether an agent's change to this note may be made without asking, as far as the file itself goes: a note, not a task, not one that steers agents. */
+/** Whether an agent's change to this note may be made without asking, as far as the file itself goes: a note, a canvas or a view, not a task, not one that steers agents. */
 export function mayWrite(path: string): boolean {
   const first = clean(path).split('/')[0]!.toLowerCase()
-  return /\.(md|canvas)$/i.test(path) && !steersAgents(path) && !KEPT.has(first) && !first.startsWith('.') && !clean(path).split('/').includes('..')
+  return /\.(md|canvas|base)$/i.test(path) && !steersAgents(path) && !KEPT.has(first) && !first.startsWith('.') && !clean(path).split('/').includes('..')
 }
 
 /** The same, for a note that has to be this project's. */

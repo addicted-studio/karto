@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { trailStamp } from '../domain/trail'
 import { isCanvasPath } from '../domain/canvas-file'
 import { CANVAS_FORMAT, prepareAgentCanvas } from './canvas-check'
+import { checkAgentBase } from './base-check'
+import { GUIDE_HINT, GUIDE_IDS, guideIndex, guideTopic } from '../domain/agent-guide'
 import { ownerOf } from '../domain/project-files'
 import { readRules, RULES_FILE, RULES_INLINE_LIMIT, RULES_PING_LIMIT } from '../domain/agent-rules'
 import { projectRight, projectRights } from '../storage/project-rights'
@@ -80,6 +82,7 @@ export function serverInstructions(context: ToolContext): string {
   const own = context.helper.instructions.trim()
   return [
     `You are ${context.helper.name} in Karto, the user's notes and tasks app. Zone: folders ${folders}; mode ${context.helper.zone.mode}.`,
+    GUIDE_HINT,
     ...(rules === null ? [] : [rules.length <= RULES_INLINE_LIMIT ? `The user’s rules, follow them in every answer:\n${rules}\n` : `The user’s rules are in ${RULES_FILE}: read it with vault_read before anything else and follow it.`]),
     ...(own.length === 0 ? [] : [own.length <= RULES_INLINE_LIMIT ? `What the user wants from ${context.helper.name}: ${own}\n` : 'karto_ping returns what the user wants from you in particular: call it first.']),
     'The user’s pocket (pocket_list, pocket_read) holds the files they put out for agents, a brief first of all: read it before anything else. Read notes with vault_search and vault_read. Never write files yourself: change notes with propose_change or propose_note; a .canvas path makes a mind map or a flowchart the user sees on Karto’s canvas. Karto writes the change at once and keeps the earlier version, except in a project that asks for review (project_list says) and for files that steer agents; the status says which. Finished tasks go to Review: done is the user’s call.',
@@ -132,6 +135,15 @@ export function flowTools(): FlowTool[] {
         ...(context.helper.instructions.trim().length === 0 ? {} : { instructions: context.helper.instructions.trim() }),
         zone: { folders: seesWholeFolder(context.helper.zone.folders) ? ['the whole folder'] : context.helper.zone.folders, projects: zoneProjects(context).map((project) => project.name), mode: context.helper.zone.mode, meetings: context.helper.zone.meetings },
       }),
+    },
+    {
+      name: 'karto_guide',
+      title: 'What Karto can do',
+      description: 'How to make what the user asks for with Karto’s own features: a content plan with a calendar, a board or a table of notes, a mind map or a flowchart, a client list, a project, tasks, linked notes. Call it before you make any of these. Without a topic it lists them; with one it gives the exact steps and a ready example.',
+      inputSchema: { topic: z.string().max(100).optional().describe(`One of: ${GUIDE_IDS.join(', ')}`) },
+      annotations: READ,
+      // A topic it does not have gets the list, not an error: agents guess names such as mind-map.
+      run: (_context, args) => ok((typeof args.topic === 'string' ? guideTopic(args.topic.trim()) : null) ?? guideIndex()),
     },
     {
       name: 'vault_search',
@@ -357,10 +369,12 @@ export function flowTools(): FlowTool[] {
           if (!canvas.ok) throw new Refusal(canvas.message)
           draft = draftFromTexts({ path: file.path, before: file.text, after: canvas.text, kind: 'update', hash: file.hash, revision: file.revision, reason })
         } else if (typeof args.content === 'string') {
+          if (isBasePath(file.path)) keepBase(args.content, false)
           draft = draftFromTexts({ path: file.path, before: file.text, after: args.content, kind: 'update', hash: file.hash, revision: file.revision, reason })
         } else if (typeof args.patch === 'string') {
           draft = draftsFromUnifiedDiff(args.patch, (path) => (path === file.path ? { text: file.text, hash: file.hash, revision: file.revision } : null), reason).find((item) => item.path === file.path)
           if (!draft || !draft.applicable) throw new Refusal('The patch does not apply to that note. Send content instead, or a patch made against the text from vault_read.')
+          if (isBasePath(file.path)) keepBase(draft.afterText, false)
         } else {
           throw new Refusal('Give content or patch.')
         }
@@ -371,7 +385,7 @@ export function flowTools(): FlowTool[] {
     {
       name: 'propose_note',
       title: 'Make a new note',
-      description: `Makes a new note in the zone, or a canvas (a .canvas path) for a mind map, a flowchart or a board of cards. Karto writes it at once, unless its project asks for review or the file steers agents: the status says which. ${CANVAS_FORMAT}`,
+      description: `Makes a new note in the zone, a canvas (a .canvas path) for a mind map or a flowchart, or a view (a .base path) that shows a folder of notes as a board, a calendar or a table. For a content plan, a tracker or a client list call karto_guide first: it has the steps and the text of the view. Karto writes it at once, unless its project asks for review or the file steers agents: the status says which. ${CANVAS_FORMAT}`,
       inputSchema: { path: z.string().min(1).max(1000), content: z.string().max(MAX_READ_BYTES), reason: z.string().min(1).max(1000) },
       annotations: PROPOSE,
       run: (context, args) => {
@@ -379,8 +393,10 @@ export function flowTools(): FlowTool[] {
         const checked = guardFor(context).check(String(args.path))
         if (!checked.ok) throw new Refusal(checked.message)
         const canvas = isCanvasPath(checked.path)
-        if (!checked.path.toLowerCase().endsWith('.md') && !canvas) throw new Refusal('A new note needs a .md name, or .canvas for a canvas, mind map or flowchart.')
+        const view = isBasePath(checked.path)
+        if (!checked.path.toLowerCase().endsWith('.md') && !canvas && !view) throw new Refusal('A new note needs a .md name, .canvas for a mind map or a flowchart, or .base for a board, a calendar or a table over a folder of notes.')
         if (existsSync(checked.absolute)) throw new Refusal(`${checked.path} already exists. Use propose_change.`)
+        if (view) keepBase(String(args.content), true)
         const prepared = canvas ? prepareAgentCanvas(String(args.content)) : { ok: true as const, text: String(args.content) }
         if (!prepared.ok) throw new Refusal(prepared.message)
         const draft = draftFromTexts({ path: checked.path, before: '', after: prepared.text, kind: 'add', hash: sha256(Buffer.alloc(0)), revision: null, reason: reasonText(context, String(args.reason)) })
@@ -687,6 +703,14 @@ function taskSummary(context: ToolContext, task: TaskSnapshot) {
 function boardColumnOf(row: BaseNote, property: string): string {
   const raw = valueOf(row, property)
   return displayValue(Array.isArray(raw) ? raw[0] : raw) || NO_VALUE
+}
+
+const isBasePath = (path: string): boolean => path.toLowerCase().endsWith('.base')
+
+/** Refuses a view Karto would show empty or as something else. */
+function keepBase(text: string, isNew: boolean): void {
+  const checked = checkAgentBase(text, { isNew })
+  if (!checked.ok) throw new Refusal(checked.message)
 }
 
 function readZoneFile(context: ToolContext, path: string, reading = false) {

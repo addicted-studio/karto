@@ -39,6 +39,7 @@ You reach the folder through the Karto tools. If you do not have them, tell me t
 - \`Projects/<Name>/<Name>.md\` is the main note of a project: the goal, where it stands, decisions with dates, links
 - \`Projects/<Name>/\` holds everything else about it, one note per topic
 - What has to be done is a task on the board, not a list in a note
+- A content plan, a calendar, a list with statuses, a mind map: Karto has its own for each. Look in karto_guide before you make one
 - \`Notes/\` holds what belongs to no project: people, ideas, reference
 - \`inbox/\` holds quick thoughts. When I ask to sort it, suggest a place for each one
 - Look for a note on the topic before you make a new one, and add to it
