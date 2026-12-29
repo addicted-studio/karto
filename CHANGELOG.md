@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 — 2026-12-29
+
+- **Share a page by a link.** Send someone a link to a note or a content plan. They read it in the browser without an account: the page, its board, calendar and table, and every page inside it. They cannot change anything, and nothing above or beside the page is sent. The page is encrypted on your Mac and the key is only in the link. The link follows your changes while Karto is open, and Stop sharing turns it off. For now Share shows only where sync or Claude on the web is already set up.
+
 ## 0.4.3 — 2026-12-28
 
 - **Universe.** Each project is an island with its name over it, in calmer colours. Names no longer cover each other, and notes with no links stand in rows under the map.
