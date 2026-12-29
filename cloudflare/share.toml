@@ -1,0 +1,34 @@
+# Karto Share: pages opened by a link, read only. karto.my passes /s on to here.
+# Deploy: npm run share:cloudflare:deploy (it builds the viewer into share-dist first).
+name = "karto-share"
+main = "share.ts"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "share-dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[[durable_objects.bindings]]
+name = "SHARE"
+class_name = "ShareObject"
+
+[[durable_objects.bindings]]
+name = "SHARES"
+class_name = "SharesObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ShareObject", "SharesObject"]
+
+# Requests a minute per address, counted before any object wakes.
+[[ratelimits]]
+name = "SHARE_LIMIT"
+namespace_id = "4702"
+simple = { limit = 600, period = 60 }
+
+# How many links the server keeps at once, and how many one address may make in a day.
+[vars]
+SHARE_MAX_LINKS = "200"
+SHARE_PER_DAY = "50"

@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src/renderer/src/**/*", "src/shared/version.ts", "src/shared/bridge.ts"]
+  "include": ["src/renderer/src/**/*", "src/viewer/**/*", "src/shared/version.ts", "src/shared/bridge.ts"]
 }

@@ -18,6 +18,7 @@ import { NoteScreen, type PageView } from '../editor/NoteScreen'
 import { SetupChecklist } from '../today/Setup'
 import { BringNotes } from '../today/BringNotes'
 import type { SetupStep } from '../../../domain/onboarding'
+import { SharedLinks } from '../share/SharedLinks'
 import { BaseScreen } from '../bases/BaseScreen'
 import { GraphScreen } from '../graph/GraphScreen'
 import { CanvasScreen } from '../canvas/CanvasScreen'
@@ -559,6 +560,7 @@ function SettingsView(props: {
         </label>
       </section>
       <BackupPanel settingsDirectory={props.session.settingsDirectory} vaultPath={props.session.path} />
+      <SharedLinks />
       <SyncPanel vaultPath={props.session.path} />
       <section className="panel">
         <h2>Local storage</h2>

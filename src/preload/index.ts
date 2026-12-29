@@ -187,6 +187,16 @@ const bridge: FlowBridge = {
     ipcRenderer.on(IPC.runsChanged, wrapped)
     return () => ipcRenderer.removeListener(IPC.runsChanged, wrapped)
   },
+  shareStatus: (relativePath) => ipcRenderer.invoke(IPC.shareStatus, relativePath),
+  shareCreate: (relativePath) => ipcRenderer.invoke(IPC.shareCreate, relativePath),
+  shareStop: (relativePath) => ipcRenderer.invoke(IPC.shareStop, relativePath),
+  shareList: () => ipcRenderer.invoke(IPC.shareList),
+  shareStopLink: (id) => ipcRenderer.invoke(IPC.shareStopLink, id),
+  onShareChanged: (listener) => {
+    const wrapped = (): void => listener()
+    ipcRenderer.on(IPC.shareChanged, wrapped)
+    return () => ipcRenderer.removeListener(IPC.shareChanged, wrapped)
+  },
   relayStatus: () => ipcRenderer.invoke(IPC.relayStatus),
   relayEnable: (helperId) => ipcRenderer.invoke(IPC.relayEnable, helperId),
   relayDisable: () => ipcRenderer.invoke(IPC.relayDisable),

@@ -1,5 +1,6 @@
 import type { PdfProblem } from '../domain/pdf-link'
 import type { RelayStatus } from './relay'
+import type { SharedLink, ShareStatus } from './share'
 import type { PlaceTarget } from './place'
 import type { ProjectRight } from './project-rights'
 import type { HistoryEntry } from './workspace'
@@ -687,6 +688,14 @@ export interface FlowBridge {
   acceptProposal: (proposalId: string) => Promise<ReviewActionResult>
   rejectProposal: (proposalId: string) => Promise<ReviewActionResult>
   onRunsChanged: (listener: () => void) => () => void
+  /** A page or a base shared by a link, by its path. */
+  shareStatus: (relativePath: string) => Promise<ShareStatus>
+  shareCreate: (relativePath: string) => Promise<ShareStatus>
+  shareStop: (relativePath: string) => Promise<ShareStatus>
+  /** Every link there is, and one turned off by its id. */
+  shareList: () => Promise<SharedLink[]>
+  shareStopLink: (id: string) => Promise<SharedLink[]>
+  onShareChanged: (listener: () => void) => () => void
   /** Claude on the web and phone, through Karto's relay. */
   relayStatus: () => Promise<RelayStatus>
   relayEnable: (helperId: string) => Promise<RelayStatus>
@@ -764,6 +773,12 @@ export const IPC = {
   clearGrokWebhook: 'flow:clear-grok-webhook',
   attachResult: 'flow:attach-result',
   agentsSnapshot: 'flow:agents-snapshot',
+  shareStatus: 'flow:share-status',
+  shareCreate: 'flow:share-create',
+  shareStop: 'flow:share-stop',
+  shareList: 'flow:share-list',
+  shareStopLink: 'flow:share-stop-link',
+  shareChanged: 'flow:share-changed',
   relayStatus: 'flow:relay-status',
   relayEnable: 'flow:relay-enable',
   relayDisable: 'flow:relay-disable',

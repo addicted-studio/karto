@@ -9,6 +9,8 @@ import { propertyChoices, propertyKind, type PropertyKind } from '../../../domai
 import { baseFolderOf } from '../../../domain/content-plan'
 import type { BaseResult } from '../../../shared/ipc'
 import { vaultImageSrc } from '../../../shared/images'
+import { useReadOnly } from '../shell/read-only'
+import { ShareButton } from '../share/ShareButton'
 
 /**
  * An Obsidian `.base` file: its views over the vault's notes, read through the index. A view is a table, a
@@ -45,6 +47,9 @@ export function BaseScreen(props: {
   onOpenLink?: (target: string, fromPath: string) => void
 }) {
   const source = props.inside?.source
+  const readOnly = useReadOnly()
+  // Month or week, where the choice is the reader's own and is not written to the base.
+  const [readMode, setReadMode] = useState<'month' | 'week' | null>(null)
   const inside = props.inside?.notePath
   const [result, setResult] = useState<BaseResult | null>(null)
   const [viewIndex, setViewIndex] = useState(0)
@@ -122,7 +127,7 @@ export function BaseScreen(props: {
     setReload((n) => n + 1)
   }
 
-  const folder = base ? baseFolderOf(base.filters) : null
+  const folder = base && !readOnly ? baseFolderOf(base.filters) : null
   /** A new page in the base's folder with the values of where it was asked for, opened to be named and written. */
   const newPage = async (values: Record<string, Value>): Promise<void> => {
     if (!window.flow || folder === null) return
@@ -188,6 +193,7 @@ export function BaseScreen(props: {
             <span>{rows.length === 1 ? '1 page' : `${rows.length} pages`}</span>
           </p>
         </div>
+        {readOnly ? null : <ShareButton path={props.relativePath} />}
       </header>}
       {notice ? <p className="banner" role="alert" data-testid="base-notice">{notice}</p> : null}
       {problems.length > 0 ? (
@@ -207,7 +213,7 @@ export function BaseScreen(props: {
             ))}
           </div>
         ) : <span />}
-        {source === undefined && !props.inside ? <div className="base-tools">
+        {source === undefined && !props.inside && !readOnly ? <div className="base-tools">
           {view.type === 'board' ? (
             <PropertyPicker label="Group by" value={groupProperty} options={[...kinds.entries()].filter(([, meta]) => meta.kind === 'choice' || meta.kind === 'list' || meta.kind === 'text').map(([key]) => key)} base={base} onChange={(value) => void changeView({ groupBy: value })} />
           ) : null}
@@ -240,7 +246,7 @@ export function BaseScreen(props: {
         ) : <p className="muted base-empty">Add a property such as status to the pages, then pick it in Group by</p>
       ) : view.type === 'calendar' ? (
         dateProperty ? (
-          <CalendarLayout onNew={folder === null ? null : (day) => void newPage({ [dateProperty]: day })} rows={rows} view={view} property={dateProperty} card={card} onMode={(mode) => void changeView({ calendarMode: mode })} onMove={(path, day) => void write(path, dateProperty, day)} />
+          <CalendarLayout onNew={folder === null ? null : (day) => void newPage({ [dateProperty]: day })} rows={rows} view={readMode ? { ...view, calendarMode: readMode } : view} property={dateProperty} card={card} onMode={(mode) => (readOnly ? setReadMode(mode) : void changeView({ calendarMode: mode }))} onMove={(path, day) => void write(path, dateProperty, day)} />
         ) : <p className="muted base-empty">Add a date property such as date to the pages, then pick it in Date</p>
       ) : view.type === 'list' ? (
         <div className="base-groups">
@@ -281,7 +287,7 @@ export function BaseScreen(props: {
                     }
                     const raw = valueOf(row, column)
                     // Only a note's own property is changed here: a formula and a file's facts are worked out.
-                    if (/^(?:file|formula)\./.test(column) || row.ext.toLowerCase() !== 'md') return <td key={column}><Pieces value={raw} from={row.path} onOpenLink={openLink} /></td>
+                    if (readOnly || /^(?:file|formula)\./.test(column) || row.ext.toLowerCase() !== 'md') return <td key={column}><Pieces value={raw} from={row.path} onOpenLink={openLink} chips={readOnly && kinds.get(column)?.kind === 'list'} /></td>
                     if (typeof raw === 'boolean') return <td key={column}><input type="checkbox" className="base-check" data-testid="base-check" aria-label={displayName(base, column)} checked={raw} onChange={() => void write(row.path, column, !raw)} /></td>
                     const current = displayValue(raw)
                     const meta = kinds.get(column) ?? { kind: 'text' as const, choices: [] }
@@ -442,15 +448,16 @@ function PropertyPicker(props: { label: string; value: string | null; options: s
 function BaseCard(props: { row: BaseNote; base: BaseDefinition; view: BaseView; columns: string[]; onOpen: () => void }) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [dragging, setDragging] = useState(false)
+  const readOnly = useReadOnly()
   useEffect(() => {
-    if (!element) return
+    if (!element || readOnly) return
     return draggable({
       element,
       getInitialData: () => ({ type: 'base-card', path: props.row.path }),
       onDragStart: () => setDragging(true),
       onDrop: () => setDragging(false),
     })
-  }, [element, props.row.path])
+  }, [element, props.row.path, readOnly])
   return (
     <button ref={setElement} type="button" className="base-card" data-testid="base-row" data-path={props.row.path} data-dragging={dragging ? 'true' : 'false'} onClick={props.onOpen}>
       <Cover row={props.row} view={props.view} />

@@ -3020,3 +3020,21 @@ span.base-link:hover { text-decoration: underline; }
 [data-testid="agents-rules"] > div:first-of-type { margin-top: 12px; }
 .rules-limits li { margin: 3px 0; }
 .agents-fold .agent-cards { margin-bottom: 0; }
+
+/* Share, beside a page's name. */
+.menu.share { position: relative; flex: none; }
+.share-button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: var(--size-text); }
+.share-button:hover,
+.share-button[aria-expanded="true"] { background: var(--nav-hover); color: var(--text); }
+.share-button[data-on] { color: var(--ok-text); }
+.share-popover { top: 38px; right: 0; left: auto; width: 340px; max-height: none; padding: 14px; border-radius: 12px; box-shadow: 0 8px 24px var(--shadow); font-size: var(--size-text); }
+.share-popover p { margin: 0 0 12px; }
+.share-link { display: flex; gap: 8px; margin-bottom: 10px; }
+.share-link input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--well); color: var(--text); font: inherit; font-size: var(--size-text); }
+.share-popover .share-problem { margin-top: 12px; color: var(--danger-text); }
+.share-popover > :last-child { margin-bottom: 0; }
+.share-stop { padding: 0; border: 0; background: none; color: var(--danger-text); font: inherit; font-size: var(--size-text); }
+.share-stop:hover { text-decoration: underline; }
+.shared-links { margin: 0; padding: 0; list-style: none; }
+.shared-links li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--border); }
+.shared-link-page { flex: 1; min-width: 0; display: flex; flex-direction: column; }

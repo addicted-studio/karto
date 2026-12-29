@@ -90,7 +90,7 @@ function readText(vaultRoot: string, notePath: string): string | null {
 }
 
 /** The order kept for the pages inside a page: in its note, else in `.karto/order.json`. */
-function orderReader(vaultRoot: string): (notePath: string) => string[] | null {
+export function orderReader(vaultRoot: string): (notePath: string) => string[] | null {
   const kept = readFolderOrders(vaultRoot)
   return (notePath) => {
     const text = readText(vaultRoot, notePath)

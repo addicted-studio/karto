@@ -28,6 +28,8 @@ export type BaseFilter =
   | { kind: 'or'; items: BaseFilter[] }
   | { kind: 'not'; item: BaseFilter }
   | { kind: 'expr'; text: string }
+  /** The rows already worked out: what a shared link has in place of the filter. */
+  | { kind: 'paths'; paths: string[] }
 
 export type BaseLayout = 'table' | 'cards' | 'board' | 'calendar' | 'list'
 
@@ -237,6 +239,8 @@ export function noteMatches(note: BaseNote, filter: BaseFilter | null): boolean 
       return filter.items.some((item) => noteMatches(note, item))
     case 'not':
       return !noteMatches(note, filter.item)
+    case 'paths':
+      return filter.paths.includes(note.path)
     default:
       return evaluate(note, filter.text)
   }

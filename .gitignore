@@ -11,3 +11,4 @@ coverage/
 .eslintcache
 schemas/codex/.local/
 .wrangler/
+cloudflare/share-dist/

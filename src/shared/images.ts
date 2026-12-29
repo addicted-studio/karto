@@ -69,7 +69,15 @@ export function imageMime(relativePath: string): string {
   }
 }
 
+let source: ((target: string) => string) | null = null
+
+/** Where pictures come from when there is no Mac behind the page: the viewer of a shared link sets its own. */
+export function setImageSource(next: (target: string) => string): void {
+  source = next
+}
+
 export function vaultImageSrc(target: string, notePath: string): string {
+  if (source) return source(target)
   const params = new URLSearchParams({ target, note: notePath })
   return `flow-asset://local/?${params.toString()}`
 }

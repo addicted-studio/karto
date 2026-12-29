@@ -1,0 +1,34 @@
+/* The app's window does not scroll as a whole and its text cannot be selected; a page in a browser does and can. */
+html, body, #root { height: auto; min-height: 100%; overflow: visible; }
+body { background: var(--bg); user-select: text; -webkit-user-select: text; }
+.shared { box-sizing: border-box; width: 100%; max-width: 768px; margin: 0 auto; padding: 40px 24px 96px; }
+.shared-wide { max-width: 1440px; }
+.shared-message { padding-top: 18vh; }
+.shared-message p { color: var(--muted); font-size: var(--size-title); }
+.shared-here { padding: 2px 5px; }
+.shared-back { margin-top: 20px; }
+.shared-page .note-page { margin: 24px 0 0; padding: 0; background: none; border: 0; }
+.shared-page .note-check-row input { pointer-events: none; }
+.shared-page img { max-width: 100%; height: auto; }
+.shared-properties { margin: 18px 0 0; font-size: var(--size-text); }
+.shared-properties > div { display: flex; gap: 16px; padding: 4px 0; }
+.shared-properties dt { flex: 0 0 120px; color: var(--muted); overflow-wrap: anywhere; }
+.shared-properties dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.shared .base-card { cursor: pointer; }
+.shared .base-problems { display: none; }
+
+@media (max-width: 700px) {
+  .shared { padding: 24px 16px 72px; }
+  .shared .base-board-scroll { margin: 0 -16px; padding: 0 16px 8px; }
+  .shared .base-table-wrap { overflow-x: auto; }
+  .shared .base-calendar-head { flex-wrap: wrap; }
+  /* A month on a phone reads as a list of the days that have something. */
+  .shared .base-calendar { display: block; border: 0; background: none; }
+  .shared .base-day-head { justify-content: flex-start; }
+  .shared .base-day-number { margin-left: 0; text-align: left; }
+  .shared .base-day-today .base-day-number { text-align: center; }
+  .shared .base-weekday, .shared .base-day-out, .shared .base-day:not(:has(.base-card)) { display: none; }
+  .shared .base-day { background: var(--surface); min-height: 0; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 10px; }
+  .shared .base-day .base-card-title { white-space: normal; }
+  .shared-properties dt { flex-basis: 96px; }
+}

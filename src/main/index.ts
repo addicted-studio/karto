@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { interruptRun } from '../agents/run-flow'
 import { closePrompt } from '../domain/lifecycle'
-import { IPC, type CloseChoice, type ClosePrompt } from '../shared/ipc'
+import { IPC, type CloseChoice, type ClosePrompt, type NoteWriteResult } from '../shared/ipc'
 import { FLOW_VERSION } from '../shared/version'
 import { isKeepFree, readLocalSettings, resolveSettingsDirectory, type ThemeChoice, writeKeepFree } from '../storage/settings'
 import { reminderDue } from '../domain/capture'
@@ -26,6 +26,7 @@ import { registerAgentsIpc } from './agents-ipc'
 import { registerRelayIpc } from './relay-ipc'
 import { registerMeetingsIpc } from './meetings-ipc'
 import { pickPocketFiles, registerPocketIpc } from './pocket-ipc'
+import { registerShareIpc, type ShareController } from './share-ipc'
 import { registerSyncIpc, type SyncController } from './sync-ipc'
 import { importVoiceNotes } from '../sources/voice-notes'
 import { saveNoteImage } from '../domain/note-image'
@@ -112,6 +113,13 @@ function loadWindow(window: BrowserWindow): void {
   void window.loadFile(join(moduleDirectory(), '../renderer/index.html'))
 }
 
+/** A shared page that took a new name keeps its link. */
+function followRename(input: unknown, result: NoteWriteResult): NoteWriteResult {
+  const from = typeof input === 'object' && input !== null ? (input as { relativePath?: unknown }).relativePath : null
+  if (result.ok && typeof from === 'string' && result.relativePath !== from) shares?.moved([[from, result.relativePath]])
+  return result
+}
+
 function registerVaultIpc(controller: VaultController): void {
   ipcMain.handle(IPC.getSession, () => controller.getSession())
   ipcMain.handle(IPC.chooseVault, () => controller.chooseVault())
@@ -133,7 +141,7 @@ function registerVaultIpc(controller: VaultController): void {
     return controller.readNote(relativePath)
   })
   ipcMain.handle(IPC.saveNote, (_event, input: unknown) => controller.saveNote(input))
-  ipcMain.handle(IPC.renameNote, (_event, input: unknown) => controller.renameNote(input))
+  ipcMain.handle(IPC.renameNote, async (_event, input: unknown) => followRename(input, await controller.renameNote(input)))
   ipcMain.handle(IPC.holdNoteConflict, (_event, input: unknown) => controller.holdNoteConflict(input))
   ipcMain.handle(IPC.listVersions, (_event, relativePath: unknown) => controller.listVersions(typeof relativePath === 'string' ? relativePath : ''))
   ipcMain.handle(IPC.readVersion, (_event, relativePath: unknown, versionId: unknown) => (
@@ -227,8 +235,12 @@ function registerVaultIpc(controller: VaultController): void {
   ipcMain.handle(IPC.createPage, (_event, input: unknown) => controller.createPage(input))
   ipcMain.handle(IPC.placePage, (_event, input: unknown) => controller.placePage(input))
   ipcMain.handle(IPC.placeEntry, (_event, input: unknown) => controller.placeEntry(input))
-  ipcMain.handle(IPC.moveItem, (_event, input: unknown) => controller.moveItem(input))
-  ipcMain.handle(IPC.renamePage, (_event, input: unknown) => controller.renamePage(input))
+  ipcMain.handle(IPC.moveItem, async (_event, input: unknown) => {
+    const result = await controller.moveItem(input)
+    if (result.moved.length > 0) shares?.moved(result.moved)
+    return result
+  })
+  ipcMain.handle(IPC.renamePage, async (_event, input: unknown) => followRename(input, await controller.renamePage(input)))
   ipcMain.handle(IPC.backlinks, (_event, relativePath: unknown) => controller.backlinks(typeof relativePath === 'string' ? relativePath : ''))
   ipcMain.handle(IPC.openTrailTarget, (_event, target: unknown) => openTrailTarget(target))
   ipcMain.handle(IPC.taskObserved, () => {
@@ -331,6 +343,7 @@ let keepHelpers = false
 let closePromptOpen = false
 let settingsDirectory = ''
 let sync: SyncController | null = null
+let shares: ShareController | null = null
 let mcpServer: McpServerHandle | null = null
 
 function attachClose(window: BrowserWindow): void {
@@ -628,6 +641,7 @@ app.whenReady().then(() => {
     // A task assigned in Karto or edited in another app may be one a helper picks up on its own.
     wakeQueue()
     sync?.folderChanged()
+    shares?.folderChanged()
     scheduleObserve()
     if (event.relativePaths.length === 0 || event.relativePaths.some((path) => /(^|\/)(Sessions|Projects)\/|\.linked-source\.json$/.test(path))) scheduleVoiceImport()
   })
@@ -687,6 +701,11 @@ app.whenReady().then(() => {
   registerMeetingsIpc(settingsDirectory, notifyRuns)
   registerPocketIpc(settingsDirectory, pickPocketFiles(), notifyRuns)
   sync = registerSyncIpc(settingsDirectory, () => undefined)
+  shares = registerShareIpc(settingsDirectory, async () => {
+    // Every file as a base sees it: an empty base reads them all.
+    const read = await controller.readBase('', '')
+    return read.ok ? read.notes : null
+  })
   // Agents that come to Karto (Codex, Claude, Cursor) reach it here, on 127.0.0.1 only.
   void startMcpServer({
     supportDirectory: settingsDirectory,

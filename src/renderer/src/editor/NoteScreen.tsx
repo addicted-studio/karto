@@ -21,6 +21,7 @@ import { folderOf, freeName, pageCount, type PageNode } from '../../../domain/pa
 import { NoteIcon } from '../shell/icons'
 import { SideBySide } from './compare'
 import { holdDraft } from '../shell/unsaved'
+import { ShareButton } from '../share/ShareButton'
 
 type NoteStatus = 'idle' | 'saving' | 'saved' | 'conflict' | 'restored'
 
@@ -592,6 +593,7 @@ export function NoteScreen(props: {
               ) : null}
             </div>
           ) : null}
+          <ShareButton path={props.path} onBefore={flushNow} />
           <div className="menu" ref={menuRef}>
             <button
               type="button"
