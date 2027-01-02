@@ -27,6 +27,8 @@ import {
   SearchIcon,
 } from './icons'
 import type { Selection } from './selection'
+import type { PinnedPage } from '../../../shared/share'
+import { SharedPages } from '../share/SharedPages'
 
 
 export function Sidebar(props: {
@@ -63,6 +65,8 @@ export function Sidebar(props: {
   onOpen: (entry: TreeEntry) => void
   onTask: (taskId: string) => void
   onHelper: (helperId: string) => void
+  onShared: (page: PinnedPage) => void
+  onSharedRemoved: (id: string) => void
 }) {
   const workspace = useWorkspaceActions()
   const hits = useMemo(() => searchWorkspace(props.query, workspace.snapshot), [props.query, workspace.snapshot])
@@ -288,6 +292,7 @@ export function Sidebar(props: {
               ) : null}
             </div>
           ) : null}
+          <SharedPages selectedId={props.selection.kind === 'shared' ? props.selection.id : null} onOpen={props.onShared} onRemoved={props.onSharedRemoved} />
           <div className="section-row" data-search-keep="true" data-tour="notes">
             <h2 className="section-label" data-testid="knowledge-label">{searchingNow ? (props.searchResult?.ok ? `Pages · ${props.searchResult.matches.length}${props.searchResult.truncated ? '+' : ''}` : 'Pages') : 'Other notes'}</h2>
             <button

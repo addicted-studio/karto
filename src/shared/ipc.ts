@@ -1,6 +1,6 @@
 import type { PdfProblem } from '../domain/pdf-link'
 import type { RelayStatus } from './relay'
-import type { SharedLink, ShareStatus } from './share'
+import type { PinnedPages, PinResult, SharedLink, ShareStatus } from './share'
 import type { PlaceTarget } from './place'
 import type { ProjectRight } from './project-rights'
 import type { HistoryEntry } from './workspace'
@@ -692,10 +692,20 @@ export interface FlowBridge {
   shareStatus: (relativePath: string) => Promise<ShareStatus>
   shareCreate: (relativePath: string) => Promise<ShareStatus>
   shareStop: (relativePath: string) => Promise<ShareStatus>
+  /** Lets whoever has the link change statuses and dates, or only read. */
+  shareSetEdit: (relativePath: string, edit: boolean) => Promise<ShareStatus>
   /** Every link there is, and one turned off by its id. */
   shareList: () => Promise<SharedLink[]>
   shareStopLink: (id: string) => Promise<SharedLink[]>
   onShareChanged: (listener: () => void) => () => void
+  /** Pages others shared, kept in the sidebar. */
+  pinnedPages: () => Promise<PinnedPages>
+  /** Takes a link, or a message with one in it. */
+  pinPage: (text: string) => Promise<PinResult>
+  unpinPage: (id: string) => Promise<PinnedPages>
+  /** The link that was copied last, to fill the field with. */
+  copiedShareLink: () => Promise<string | null>
+  onPinnedChanged: (listener: () => void) => () => void
   /** Claude on the web and phone, through Karto's relay. */
   relayStatus: () => Promise<RelayStatus>
   relayEnable: (helperId: string) => Promise<RelayStatus>
@@ -776,6 +786,12 @@ export const IPC = {
   shareStatus: 'flow:share-status',
   shareCreate: 'flow:share-create',
   shareStop: 'flow:share-stop',
+  shareSetEdit: 'flow:share-set-edit',
+  pinnedPages: 'flow:pinned-pages',
+  pinPage: 'flow:pin-page',
+  unpinPage: 'flow:unpin-page',
+  copiedShareLink: 'flow:copied-share-link',
+  pinnedChanged: 'flow:pinned-changed',
   shareList: 'flow:share-list',
   shareStopLink: 'flow:share-stop-link',
   shareChanged: 'flow:share-changed',

@@ -5,7 +5,7 @@ import type { ShareStatus } from '../../../shared/share'
 export function ShareButton(props: { path: string; /** Called before the link is made, to save what is being typed. */ onBefore?: () => Promise<void> }) {
   const [status, setStatus] = useState<ShareStatus | null>(null)
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState<'create' | 'stop' | null>(null)
+  const [busy, setBusy] = useState<'create' | 'stop' | 'edit' | null>(null)
   const [copied, setCopied] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const path = useRef(props.path)
@@ -38,12 +38,12 @@ export function ShareButton(props: { path: string; /** Called before the link is
     }
   }, [open])
   if (!status?.offered) return null
-  const act = async (kind: 'create' | 'stop'): Promise<void> => {
+  const act = async (kind: 'create' | 'stop' | 'edit'): Promise<void> => {
     const at = props.path
     setBusy(kind)
     try {
       await props.onBefore?.()
-      const next = kind === 'create' ? await window.flow?.shareCreate(at) : await window.flow?.shareStop(at)
+      const next = kind === 'edit' ? await window.flow?.shareSetEdit(at, !status.edit) : kind === 'create' ? await window.flow?.shareCreate(at) : await window.flow?.shareStop(at)
       if (next) show(at, next)
     } finally {
       if (path.current === at) setBusy(null)
@@ -74,7 +74,13 @@ export function ShareButton(props: { path: string; /** Called before the link is
                 <input readOnly value={status.link} aria-label="Link" data-testid="share-link" onFocus={(event) => event.currentTarget.select()} />
                 <button type="button" className="button-primary" data-testid="share-copy" disabled={status.stopping} onClick={() => void navigator.clipboard.writeText(status.link ?? '').then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy link'}</button>
               </div>
-              <p className="muted">{status.stopping ? 'The link still works. Karto will turn it off when it reaches the server' : 'Your changes show there while Karto is open on this Mac'}</p>
+              {status.canEdit && !status.stopping ? (
+                <label className="share-edit">
+                  <input type="checkbox" data-testid="share-edit" checked={busy === 'edit' ? !status.edit : status.edit} disabled={busy !== null} onChange={() => void act('edit')} />
+                  <span>Let them change statuses, dates and other properties</span>
+                </label>
+              ) : null}
+              <p className="muted">{status.stopping ? 'The link still works. Karto will turn it off when it reaches the server' : status.edit ? 'Changes go both ways while Karto is open on this Mac. Theirs wait for you when it is closed' : 'Your changes show there while Karto is open on this Mac'}</p>
             </>
           ) : (
             <>

@@ -1,3 +1,4 @@
+import { SharedScreen } from '../share/SharedPages'
 import appIcon from '../assets/karto-icon.png'
 import { setSideBlock, useSideBlock } from './side-blocks'
 import type { ProjectPageProps } from '../tasks/ProjectPage'
@@ -250,6 +251,9 @@ export function MainView(props: {
   }
   if (props.selection.kind === 'graph') {
     return <GraphScreen focus={props.selection.focus ?? null} tick={props.vaultTick} onOpenNote={(path) => props.onOpenPath(path, 'note', true)} onFocus={props.onGraph} />
+  }
+  if (props.selection.kind === 'shared') {
+    return <SharedScreen key={props.selection.id} id={props.selection.id} title={props.selection.title} />
   }
   if (props.selection.kind === 'today') {
     return <TodayScreen tick={props.vaultTick} onOpenTask={(taskId) => props.onOpenTask(taskId, { kind: 'file' })} onOpenPath={(path) => props.onOpenPath(path, 'note', true)} onOpenLink={props.onOpenLink} />

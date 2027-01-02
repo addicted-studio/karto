@@ -15,6 +15,7 @@ export function selectionLabel(selection: Selection, workspace: WorkspaceSnapsho
   }
   if (selection.kind === 'task') return workspace?.tasks.find((item) => item.id === selection.taskId)?.title || 'Task'
   if (selection.kind === 'helper') return workspace?.helpers.find((item) => item.id === selection.helperId)?.name ?? 'Agent'
+  if (selection.kind === 'shared') return selection.title
   const path = selectionPath(selection)
   if (path === null) return NAMES[selection.kind] ?? 'Karto'
   const name = path.split('/').pop() ?? path

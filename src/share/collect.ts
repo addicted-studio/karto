@@ -6,6 +6,7 @@
  */
 import { lstatSync, readFileSync } from 'node:fs'
 import { parse as parseYaml } from 'yaml'
+import { kindsOf } from '../domain/base-kinds'
 import { coverOf, inBase, noteMatches, parseBase, viewRows, type BaseDefinition, type BaseNote } from '../domain/bases'
 import { splitFrontmatter } from '../domain/frontmatter-split'
 import { withoutComments } from '../domain/markdown-view'
@@ -31,12 +32,18 @@ export interface Collected {
   files: Map<string, CollectedFile>
   /** Files left out for their size. */
   skipped: number
+  /** The properties that can be changed through a link and written back as they are. */
+  editable: string[]
+  /** The notes behind the share's own paths. */
+  paths: Map<string, string>
 }
 
 /** Why a page cannot be shared, in words for the person. */
 export class ShareError extends Error {}
 
 const HIDDEN_KEYS = new Set(['pages', 'karto', 'flow'])
+/** A note's identity and name: never changed through a link. */
+const FIXED_KEYS = new Set(['id', 'title', 'type', 'aliases'])
 const BASE = /\.base$/i
 const NOTE = /\.md$/i
 const lower = (value: string): string => value.normalize('NFC').toLowerCase()
@@ -268,7 +275,17 @@ export function collectShare(vaultRoot: string, rootPath: string, all: readonly 
       children: node.children.map((child) => aliasOf(child.notePath)),
     }
   })
+  // A property goes back into the notes as it came, so one with a link or a picture in it stays as it is.
+  const whole = (raw: unknown, from: string): boolean => (Array.isArray(raw) ? raw.every((item) => whole(item, from)) : typeof raw === 'string' ? rewriteLine(raw, from, false) === raw : typeof raw !== 'object' || raw === null || raw instanceof Date)
+  const own = [...nodes.values()].map((node) => byPath.get(lower(node.notePath))).filter((note): note is BaseNote => note !== undefined)
+  const placed = new Set(sharedBases.flatMap(({ base }) => base.views.flatMap((view) => [view.groupBy?.property, view.dateProperty])).concat('status'))
+  const editable = [...kindsOf(own).entries()]
+    .filter(([key, meta]) => !HIDDEN_KEYS.has(key) && !FIXED_KEYS.has(key) && !/[:#\n\r\t]/.test(key) && !/^(?:file|formula|note)\./.test(key) && (meta.kind !== 'text' || placed.has(key)))
+    .filter(([key]) => own.every((note) => whole(note.properties[key], note.path)))
+    .map(([key]) => key)
   return {
+    editable,
+    paths: new Map([...nodes.values()].filter((node) => node.hasNote).map((node) => [aliasOf(node.notePath), node.notePath])),
     bundle: { v: 1, title: nameOf(root.path).replace(BASE, ''), kind: isBase ? 'base' : 'page', root: aliasOf(root.path), pages, bases: sharedBases, files: sharedFiles },
     files,
     skipped: skippedFiles.size,

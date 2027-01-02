@@ -26,6 +26,7 @@ import { registerAgentsIpc } from './agents-ipc'
 import { registerRelayIpc } from './relay-ipc'
 import { registerMeetingsIpc } from './meetings-ipc'
 import { pickPocketFiles, registerPocketIpc } from './pocket-ipc'
+import { registerPinnedIpc } from './pinned-ipc'
 import { registerShareIpc, type ShareController } from './share-ipc'
 import { registerSyncIpc, type SyncController } from './sync-ipc'
 import { importVoiceNotes } from '../sources/voice-notes'
@@ -705,7 +706,8 @@ app.whenReady().then(() => {
     // Every file as a base sees it: an empty base reads them all.
     const read = await controller.readBase('', '')
     return read.ok ? read.notes : null
-  })
+  }, async (relativePath, key, value) => (await controller.setNoteProperty({ relativePath, key, value }, 'Someone with the link')).ok)
+  registerPinnedIpc(settingsDirectory)
   // Agents that come to Karto (Codex, Claude, Cursor) reach it here, on 127.0.0.1 only.
   void startMcpServer({
     supportDirectory: settingsDirectory,

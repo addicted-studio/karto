@@ -3038,3 +3038,17 @@ span.base-link:hover { text-decoration: underline; }
 .shared-links { margin: 0; padding: 0; list-style: none; }
 .shared-links li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid var(--border); }
 .shared-link-page { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.share-edit { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.share-edit input { flex: none; margin: 0; }
+
+/* A page someone else shared. */
+.pinned-row { position: relative; }
+.pinned-row .nav-button { padding-right: 30px; }
+.pinned-remove { position: absolute; top: 50%; right: 4px; opacity: 0; transform: translateY(-50%); }
+.pinned-row:hover .pinned-remove,
+.pinned-remove:focus-visible { opacity: 1; }
+.shared-screen { position: relative; height: 100%; }
+.shared-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+.shared-screen iframe[hidden] { display: none; }
+.shared-screen-note { padding: 64px 24px; }

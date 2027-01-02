@@ -5,11 +5,12 @@ import {
   addDays, BASE_LAYOUTS, baseProblems, toneOf, boardColumns, calendarWeeks, coverOf, dayOf, displayName, displayValue, groupRows, inBase, noteMatches, NO_VALUE, pieceOf, rowsByDay, summaryOf, valueOf, viewRows,
   type BaseDefinition, type BaseLayout, type BaseNote, type BaseView,
 } from '../../../domain/bases'
-import { propertyChoices, propertyKind, type PropertyKind } from '../../../domain/properties-view'
+import { kindsOf } from '../../../domain/base-kinds'
+import type { PropertyKind } from '../../../domain/properties-view'
 import { baseFolderOf } from '../../../domain/content-plan'
 import type { BaseResult } from '../../../shared/ipc'
 import { vaultImageSrc } from '../../../shared/images'
-import { useReadOnly } from '../shell/read-only'
+import { useEditable, useReadOnly } from '../shell/read-only'
 import { ShareButton } from '../share/ShareButton'
 
 /**
@@ -48,6 +49,8 @@ export function BaseScreen(props: {
 }) {
   const source = props.inside?.source
   const readOnly = useReadOnly()
+  // Through a link some properties may still be changed.
+  const editable = useEditable()
   // Month or week, where the choice is the reader's own and is not written to the base.
   const [readMode, setReadMode] = useState<'month' | 'week' | null>(null)
   const inside = props.inside?.notePath
@@ -162,7 +165,9 @@ export function BaseScreen(props: {
   const dateProperty = calendarProperty(view, kinds)
   const cardColumns = columns.filter((column) => column !== 'file.name' && column !== (view.type === 'board' ? groupProperty : view.type === 'calendar' ? dateProperty : ''))
   const openLink = (target: string, from: string): void => props.onOpenLink?.(target, from)
-  const card = (row: BaseNote) => <BaseCard key={row.path} row={row} base={base} view={view} columns={cardColumns} onOpen={() => props.onOpenNote(row.path)} />
+  const canEdit = (column: string): boolean => !readOnly || editable.includes(column)
+  const placedBy = view.type === 'board' ? groupProperty : view.type === 'calendar' ? dateProperty : null
+  const card = (row: BaseNote) => <BaseCard key={row.path} row={row} base={base} view={view} columns={cardColumns} movable={placedBy !== null && canEdit(placedBy)} onOpen={() => props.onOpenNote(row.path)} />
   const groups = view.type === 'board' || view.type === 'calendar' ? [] : groupRows(rows, view)
   const summed = columns.some((column) => view.summaries[column])
   const summaryRow = (of: readonly BaseNote[], key: string) => (
@@ -287,7 +292,7 @@ export function BaseScreen(props: {
                     }
                     const raw = valueOf(row, column)
                     // Only a note's own property is changed here: a formula and a file's facts are worked out.
-                    if (readOnly || /^(?:file|formula)\./.test(column) || row.ext.toLowerCase() !== 'md') return <td key={column}><Pieces value={raw} from={row.path} onOpenLink={openLink} chips={readOnly && kinds.get(column)?.kind === 'list'} /></td>
+                    if (!canEdit(column) || /^(?:file|formula)\./.test(column) || row.ext.toLowerCase() !== 'md') return <td key={column}><Pieces value={raw} from={row.path} onOpenLink={openLink} chips={readOnly && kinds.get(column)?.kind === 'list'} /></td>
                     if (typeof raw === 'boolean') return <td key={column}><input type="checkbox" className="base-check" data-testid="base-check" aria-label={displayName(base, column)} checked={raw} onChange={() => void write(row.path, column, !raw)} /></td>
                     const current = displayValue(raw)
                     const meta = kinds.get(column) ?? { kind: 'text' as const, choices: [] }
@@ -320,18 +325,6 @@ export function BaseScreen(props: {
       )}
     </div>
   )
-}
-
-/** Every property the notes have, with the editor it wants and the values it already takes. */
-function kindsOf(notes: readonly BaseNote[]): Map<string, { kind: PropertyKind; choices: string[] }> {
-  const keys = new Set<string>()
-  for (const note of notes) for (const key of Object.keys(note.properties)) if (key !== 'pages' && key !== 'karto' && key !== 'flow') keys.add(key)
-  const map = new Map<string, { kind: PropertyKind; choices: string[] }>()
-  for (const key of [...keys].sort()) {
-    const values = notes.map((note) => valueOf(note, key))
-    map.set(key, { kind: propertyKind(values), choices: propertyChoices(values, 24) })
-  }
-  return map
 }
 
 /** What a board groups by: the view's own groupBy, else status, else the first property with a few values. */
@@ -445,19 +438,19 @@ function PropertyPicker(props: { label: string; value: string | null; options: s
 }
 
 /** A page as a card: its name, then the view's properties that have a value. It can be dragged. */
-function BaseCard(props: { row: BaseNote; base: BaseDefinition; view: BaseView; columns: string[]; onOpen: () => void }) {
+function BaseCard(props: { row: BaseNote; base: BaseDefinition; view: BaseView; columns: string[]; movable: boolean; onOpen: () => void }) {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [dragging, setDragging] = useState(false)
-  const readOnly = useReadOnly()
+  const movable = props.movable
   useEffect(() => {
-    if (!element || readOnly) return
+    if (!element || !movable) return
     return draggable({
       element,
       getInitialData: () => ({ type: 'base-card', path: props.row.path }),
       onDragStart: () => setDragging(true),
       onDrop: () => setDragging(false),
     })
-  }, [element, props.row.path, readOnly])
+  }, [element, props.row.path, movable])
   return (
     <button ref={setElement} type="button" className="base-card" data-testid="base-row" data-path={props.row.path} data-dragging={dragging ? 'true' : 'false'} onClick={props.onOpen}>
       <Cover row={props.row} view={props.view} />
@@ -587,7 +580,7 @@ function CalendarLayout(props: { onNew: ((day: string) => void) | null; rows: Ba
 }
 
 /** A list cell: the values it has as chips that come off with a click, the column's other values to add, and a line for a new one. */
-function ListEditor(props: { choices: string[]; initial: string[]; onCommit: (value: string[]) => void; onCancel: () => void }) {
+export function ListEditor(props: { choices: string[]; initial: string[]; onCommit: (value: string[]) => void; onCancel: () => void }) {
   const [value, setValue] = useState(props.initial)
   const [draft, setDraft] = useState('')
   const box = useRef<HTMLDivElement | null>(null)
@@ -654,7 +647,7 @@ function ListEditor(props: { choices: string[]; initial: string[]; onCommit: (va
 }
 
 /** The editor a cell opens: a list of the values the column already has (and a free line), a date, a number, or text. */
-function CellEditor(props: { kind: PropertyKind; choices: string[]; initial: string; onCommit: (value: string) => void; onCancel: () => void }) {
+export function CellEditor(props: { kind: PropertyKind; choices: string[]; initial: string; onCommit: (value: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState(props.initial)
   const [free, setFree] = useState(props.kind !== 'choice')
   const ref = useRef<HTMLInputElement | HTMLSelectElement | null>(null)

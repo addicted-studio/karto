@@ -190,6 +190,16 @@ const bridge: FlowBridge = {
   shareStatus: (relativePath) => ipcRenderer.invoke(IPC.shareStatus, relativePath),
   shareCreate: (relativePath) => ipcRenderer.invoke(IPC.shareCreate, relativePath),
   shareStop: (relativePath) => ipcRenderer.invoke(IPC.shareStop, relativePath),
+  shareSetEdit: (relativePath, edit) => ipcRenderer.invoke(IPC.shareSetEdit, relativePath, edit),
+  pinnedPages: () => ipcRenderer.invoke(IPC.pinnedPages),
+  pinPage: (text) => ipcRenderer.invoke(IPC.pinPage, text),
+  unpinPage: (id) => ipcRenderer.invoke(IPC.unpinPage, id),
+  copiedShareLink: () => ipcRenderer.invoke(IPC.copiedShareLink),
+  onPinnedChanged: (listener) => {
+    const wrapped = (): void => listener()
+    ipcRenderer.on(IPC.pinnedChanged, wrapped)
+    return () => ipcRenderer.removeListener(IPC.pinnedChanged, wrapped)
+  },
   shareList: () => ipcRenderer.invoke(IPC.shareList),
   shareStopLink: (id) => ipcRenderer.invoke(IPC.shareStopLink, id),
   onShareChanged: (listener) => {

@@ -203,7 +203,7 @@ export interface VaultController {
   writeAgentGuide: () => Promise<{ ok: boolean; relativePath: string | null; absolutePath: string | null; message: string | null }>
   backlinks: (relativePath: string) => Promise<BacklinksResult>
   vaultGraph: () => Promise<GraphResult>
-  setNoteProperty: (input: unknown) => Promise<NoteWriteResult>
+  setNoteProperty: (input: unknown, who?: string) => Promise<NoteWriteResult>
   setBaseView: (input: unknown) => Promise<NoteWriteResult>
   ensureClients: () => Promise<{ ok: boolean; basePath: string | null; message: string | null }>
   ensureContentPlan: (input: unknown) => Promise<{ ok: boolean; basePath: string | null; message: string | null }>
@@ -899,7 +899,7 @@ export function createVaultController(options: {
         return { ok: false, tags: [] }
       }
     },
-    async setNoteProperty(input: unknown) {
+    async setNoteProperty(input: unknown, who?: string) {
       const record = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}
       const relativePath = typeof record.relativePath === 'string' ? record.relativePath : ''
       const key = typeof record.key === 'string' ? record.key.replace(/^note\./, '') : ''
@@ -917,7 +917,11 @@ export function createVaultController(options: {
       if (!current) return noteFailure(relativePath, 'missing', 'This note is no longer in the folder')
       const edited = setNoteProperty(current.bytes.toString('utf8'), key, value)
       if (!edited.ok) return noteFailure(relativePath, 'invalid', edited.message ?? 'The property could not be set')
-      return runNoteWrite({ relativePath, text: edited.text, expected: current.revision }, (vault, parsed) => saveNote({ ...parsed, vaultRoot: vault, supportDirectory: options.settingsDirectory }))
+      return runNoteWrite({ relativePath, text: edited.text, expected: current.revision }, (vault, parsed) => {
+        const saved = saveNote({ ...parsed, vaultRoot: vault, supportDirectory: options.settingsDirectory })
+        if (who && saved.ok && saved.code !== 'unchanged') recordAuthor(options.settingsDirectory, vault, relativePath, Buffer.from(edited.text, 'utf8'), who)
+        return saved
+      })
     },
     async setBaseView(input: unknown) {
       const record = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}

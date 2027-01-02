@@ -227,6 +227,7 @@ function parseSelection(value: unknown): Selection | null {
   if (kind === 'board') return typeof at.boardId === 'string' ? (at as Selection) : null
   if (kind === 'task') return typeof at.taskId === 'string' ? (at as Selection) : null
   if (kind === 'helper') return typeof at.helperId === 'string' ? (at as Selection) : null
+  if (kind === 'shared') return typeof at.id === 'string' && typeof at.title === 'string' ? (at as Selection) : null
   return PLAIN_KINDS.includes(kind) ? (at as Selection) : null
 }
 

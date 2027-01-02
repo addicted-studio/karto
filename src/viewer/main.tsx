@@ -1,14 +1,16 @@
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { headingLine } from '../domain/wiki-link'
-import { displayValue, pieceOf, toneOf } from '../domain/bases'
-import { BaseScreen } from '../renderer/src/bases/BaseScreen'
+import { kindsOf, type PropertyMeta } from '../domain/base-kinds'
+import { displayName, displayValue, pieceOf, toneOf } from '../domain/bases'
+import type { PropertyValue } from '../domain/properties'
+import { BaseScreen, CellEditor, ListEditor } from '../renderer/src/bases/BaseScreen'
 import { MarkdownPreview } from '../renderer/src/editor/preview'
 import { NoteIcon } from '../renderer/src/shell/icons'
-import { ReadOnly } from '../renderer/src/shell/read-only'
+import { Editable, ReadOnly } from '../renderer/src/shell/read-only'
 import { setImageSource } from '../shared/images'
-import type { SharedPage } from '../share/bundle'
-import { SharedStore, type Problem } from './store'
+import type { ShareBundle, SharedPage } from '../share/bundle'
+import { inKarto, SharedStore, tellKarto, type Problem } from './store'
 import '@fontsource-variable/golos-text'
 import '@fontsource-variable/piazzolla/opsz.css'
 import '@fontsource-variable/piazzolla/opsz-italic.css'
@@ -84,6 +86,22 @@ function Viewer() {
   const page = store?.page(path) ?? null
   const base = store?.base(path) ?? null
   const title = page?.title ?? base?.title ?? bundle?.title ?? 'Karto'
+  const settled = bundle !== null || problem !== null
+  useEffect(() => {
+    if (settled && inKarto) tellKarto({ karto: 'ready' })
+  }, [settled])
+  // The links that are plain addresses open in the browser when the page stands in Karto.
+  useEffect(() => {
+    if (!inKarto) return
+    const out = (event: MouseEvent): void => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null
+      if (!link || link.download || !/^(?:https?|mailto):/i.test(link.href)) return
+      event.preventDefault()
+      tellKarto({ karto: 'open', url: link.href })
+    }
+    document.addEventListener('click', out)
+    return () => document.removeEventListener('click', out)
+  }, [])
   useEffect(() => {
     document.title = problem ? 'Karto' : title
   }, [title, problem])
@@ -102,6 +120,16 @@ function Viewer() {
     const found = store.resolve(target, from)
     if (!found.relativePath) return
     if (!bundle.files[found.relativePath]) return go(found.relativePath, found.heading)
+    if (inKarto) {
+      void store.url(found.relativePath).then((url) => {
+        if (!url) return
+        const save = document.createElement('a')
+        save.href = url
+        save.download = found.relativePath!.split('/').pop()!
+        save.click()
+      })
+      return
+    }
     // The window is asked for in the click itself; the file comes into it a moment later.
     const view = window.open('', '_blank')
     void store.url(found.relativePath).then((url) => {
@@ -110,7 +138,9 @@ function Viewer() {
     })
   }
   const trail = trailTo(path, bundle.root, bundle.pages, (name) => store.base(name)?.title ?? store.page(name)?.title ?? name)
+  const editable = bundle.editable ?? NOTHING
   return (
+    <Editable value={editable}>
     <main className={`shared ${base ? 'shared-wide' : ''}`}>
       {trail.length > 0 ? (
         <nav className="page-crumbs" aria-label="Path">
@@ -119,11 +149,14 @@ function Viewer() {
         </nav>
       ) : null}
       {base ? <BaseScreen key={path} relativePath={path} tick={tick} onOpenNote={(next) => { if (store.page(next)) go(next) }} onOpenLink={openLink} />
-        : page ? <Page key={path} page={page} heading={heading} titleOf={(name) => store.page(name)?.title ?? name} onOpen={go} onOpenLink={(target) => openLink(target, path)} />
+        : page ? <Page key={path} page={page} meta={metaOf(bundle)} onChange={(key, value) => store.change(path, key, value)} heading={heading} titleOf={(name) => store.page(name)?.title ?? name} onOpen={go} onOpenLink={(target) => openLink(target, path)} />
           : <><h1>This page is not here any more</h1><p className="shared-back"><button type="button" className="button-secondary" onClick={() => go(bundle.root)}>Open {bundle.title}</button></p></>}
     </main>
+    </Editable>
   )
 }
+
+const NOTHING: readonly string[] = []
 
 /** The way from the shared page down to the one before this. A base has every page it shows right under it. */
 function trailTo(path: string, root: string, pages: readonly SharedPage[], titleOf: (path: string) => string): Array<{ path: string; title: string }> {
@@ -138,7 +171,34 @@ function trailTo(path: string, root: string, pages: readonly SharedPage[], title
   return up.map((item) => ({ path: item, title: titleOf(item) }))
 }
 
-function Page(props: { page: SharedPage; heading: string | null; titleOf: (path: string) => string; onOpen: (path: string) => void; onOpenLink: (target: string) => void }) {
+interface Meta {
+  kinds: Map<string, PropertyMeta>
+  names: Map<string, string>
+}
+
+/** What a reader may change, in the order of the plan's own views, with every value it takes: a board's columns too. */
+function metaOf(bundle: ShareBundle): Meta {
+  const editable = bundle.editable ?? NOTHING
+  const notes = bundle.pages.map((page) => ({ path: page.path, name: page.title, folder: '', ext: 'md', tags: [], properties: page.properties, links: [], embeds: [] }))
+  const found = kindsOf(notes)
+  const names = new Map<string, string>()
+  const columns = new Map<string, string[]>()
+  for (const { base } of bundle.bases) {
+    for (const view of base.views) if (view.groupBy && view.columns.length > 0) columns.set(view.groupBy.property, view.columns)
+    for (const key of editable) if (displayName(base, key) !== key) names.set(key, displayName(base, key))
+  }
+  const order = [...new Set(['status', ...bundle.bases.flatMap(({ base }) => base.views.flatMap((view) => [view.groupBy?.property ?? '', view.dateProperty ?? '', ...view.order])), ...editable])]
+  const kinds = new Map<string, PropertyMeta>()
+  for (const key of order) {
+    const meta = found.get(key)
+    if (!meta || !editable.includes(key)) continue
+    const known = columns.get(key)
+    kinds.set(key, { kind: known && meta.kind === 'text' ? 'choice' : meta.kind, choices: known ? [...new Set([...known, ...meta.choices])] : meta.choices })
+  }
+  return { kinds, names }
+}
+
+function Page(props: { page: SharedPage; meta: Meta; onChange: (key: string, value: PropertyValue) => Promise<string | null>; heading: string | null; titleOf: (path: string) => string; onOpen: (path: string) => void; onOpenLink: (target: string) => void }) {
   const { page, heading } = props
   useEffect(() => {
     if (!heading || heading.startsWith('^') || headingLine(page.text, heading) === null) return
@@ -146,12 +206,41 @@ function Page(props: { page: SharedPage; heading: string | null; titleOf: (path:
     const found = [...document.querySelectorAll('.shared .note-page :is(h1,h2,h3,h4,h5,h6)')].find((item) => item.textContent?.trim().toLowerCase() === wanted)
     found?.scrollIntoView({ block: 'start' })
   }, [heading, page])
-  const shown = Object.entries(page.properties).filter(([, value]) => displayValue(value).length > 0)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const change = (key: string, value: PropertyValue): void => {
+    setEditing(null)
+    setNotice(null)
+    void props.onChange(key, value).then(setNotice)
+  }
+  // What can be changed comes first, with or without a value.
+  const open = Object.keys(page.properties).length > 0 ? [...props.meta.kinds.keys()] : []
+  const shown = Object.entries(page.properties).filter(([key, value]) => !open.includes(key) && displayValue(value).length > 0)
   return (
     <article className="shared-page">
       <h1 className="note-title-static">{page.title}</h1>
-      {shown.length > 0 ? (
+      {notice ? <p className="banner" role="alert">{notice}</p> : null}
+      {shown.length + open.length > 0 ? (
         <dl className="shared-properties">
+          {open.map((key) => {
+            const meta = props.meta.kinds.get(key)!
+            const value = page.properties[key]
+            return (
+              <div key={key} data-testid="shared-property" data-key={key}>
+                <dt>{props.meta.names.get(key) ?? key}</dt>
+                <dd>
+                  {meta.kind === 'boolean' ? <input type="checkbox" className="base-check" aria-label={key} checked={value === true} onChange={() => change(key, value !== true)} />
+                    : editing !== key ? <button type="button" className={`base-cell ${displayValue(value) ? '' : 'base-cell-empty'}`} title="Click to change" onClick={() => setEditing(key)}>{displayValue(value) ? <Value value={meta.kind === 'choice' && !Array.isArray(value) ? [value] : value} onOpenLink={props.onOpenLink} /> : '—'}</button>
+                      : meta.kind === 'list' ? <ListEditor choices={meta.choices} initial={(Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).map(displayValue)} onCommit={(next) => (next.join('\n') === (Array.isArray(value) ? value.map(displayValue).join('\n') : displayValue(value)) ? setEditing(null) : change(key, next.length > 0 ? next : null))} onCancel={() => setEditing(null)} />
+                        : <CellEditor kind={meta.kind} choices={meta.choices} initial={displayValue(value)} onCommit={(next) => {
+                          const typed = next.trim()
+                          if (typed === displayValue(value)) setEditing(null)
+                          else change(key, typed.length === 0 ? null : meta.kind === 'number' && Number.isFinite(Number(typed)) ? Number(typed) : typed)
+                        }} onCancel={() => setEditing(null)} />}
+                </dd>
+              </div>
+            )
+          })}
           {shown.map(([name, value]) => <div key={name}><dt>{name}</dt><dd><Value value={value} onOpenLink={props.onOpenLink} /></dd></div>)}
         </dl>
       ) : null}
@@ -183,6 +272,7 @@ function Value(props: { value: unknown; onOpenLink: (target: string) => void }):
   return displayValue(props.value)
 }
 
+if (inKarto) document.documentElement.dataset.inKarto = 'true'
 const dark = window.matchMedia('(prefers-color-scheme: dark)')
 const paint = (): void => { document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light' }
 paint()

@@ -1,10 +1,12 @@
 /**
  * The share server on Cloudflare: a Worker that serves the viewer, and one Durable Object per link with the sealed
  * page behind it. The key is after the # in the link, which a browser does not send, so nothing here can read a
- * page. Whoever made the link holds a token; with it the page is replaced, and the link turned off for good.
+ * page. Whoever made the link holds a token; with it the page is replaced, and the link turned off for good. When
+ * its owner lets readers change it, their edits wait here, sealed too, until the owner's Mac takes them.
  */
 import { DurableObject } from 'cloudflare:workers'
-import { MAX_BUNDLE_BYTES, MAX_SHARE_BYTES, MAX_SHARED_FILE_BYTES, MAX_SHARED_FILES, SHARE_ID, SHARED_FILE_ID } from '../src/share/protocol'
+import { MAX_BUNDLE_BYTES, MAX_EDIT_BYTES, MAX_SHARE_BYTES, MAX_SHARED_FILE_BYTES, MAX_SHARED_FILES, MAX_WAITING_EDITS, SHARE_ID, SHARED_FILE_ID } from '../src/share/protocol'
+import { toBase64Url } from '../src/share/seal'
 
 interface Env {
   SHARE: DurableObjectNamespace<ShareObject>
@@ -44,10 +46,17 @@ export default {
     const id = parts[2] ?? ''
     const file = parts[3] ?? null
     // An id that cannot be a link never reaches an object.
-    if (!SHARE_ID.test(id) || parts.length > 4 || (file !== null && !SHARED_FILE_ID.test(file))) return say(404, 'No such link.')
+    if (!SHARE_ID.test(id) || parts.length > 4 || (file !== null && file !== 'edits' && !SHARED_FILE_ID.test(file))) return say(404, 'No such link.')
     const who = await sha256Hex(request.headers.get('cf-connecting-ip') ?? 'local')
     if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: who })).success) return say(429, 'Too many requests. Try again in a minute.')
     const object = env.SHARE.get(env.SHARE.idFromName(id))
+    if (file === 'edits') {
+      if (request.method === 'GET') return object.edits(request.headers.get('if-none-match'))
+      if (request.method !== 'POST') return say(405, 'Not that way.')
+      const body = await readBytes(request, MAX_EDIT_BYTES)
+      if (!body || body.byteLength <= SEAL_BYTES) return say(413, 'This change is too large.')
+      return object.addEdit(body)
+    }
     if (request.method === 'GET') return object.read(file, request.headers.get('if-none-match'))
     const bearer = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('authorization') ?? '')?.[1]
     if (!bearer) return say(401, 'Not allowed.')
@@ -71,7 +80,8 @@ export default {
     if (!body || body.byteLength <= SEAL_BYTES) return say(413, 'The page is too large to share.')
     const keep = file ? null : (request.headers.get('x-karto-files') ?? '').split(',').filter((name) => name.length > 0)
     if (keep && (keep.length > MAX_SHARED_FILES || keep.some((name) => !SHARED_FILE_ID.test(name)))) return say(400, 'The list of files is malformed.')
-    return object.write(token, file, body, keep)
+    const upto = Number(request.headers.get('x-karto-edits-upto') ?? '0')
+    return object.write(token, file, body, keep, request.headers.get('x-karto-edit') === '1', Number.isSafeInteger(upto) ? upto : 0)
   },
 } satisfies ExportedHandler<Env>
 
@@ -90,6 +100,8 @@ export class ShareObject extends DurableObject<Env> {
   private tables(): void {
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS info (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS parts (file TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (file, n))')
+    // The numbers are never used twice: one taken away must not stand for a later edit.
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS edits (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, data BLOB NOT NULL)')
   }
 
   state(token: string): 'new' | 'mine' | 'other' | 'off' {
@@ -108,7 +120,28 @@ export class ShareObject extends DurableObject<Env> {
     return new Response(new Blob(rows.map((row) => row.data as ArrayBuffer)).stream(), { headers })
   }
 
-  write(token: string, file: string | null, body: Uint8Array, keep: string[] | null): Response {
+  /** Readers' changes that wait, with the version of the page they belong on top of. */
+  edits(known: string | null): Response {
+    const version = this.info('version')
+    if (version === null) return say(404, 'No such link.')
+    this.tables()
+    const rows = this.ctx.storage.sql.exec('SELECT n, at, data FROM edits ORDER BY n').toArray()
+    const headers = { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', etag: `"${version}:${rows.length === 0 ? 0 : Number(rows[rows.length - 1]!.n)}"`, 'cache-control': 'no-cache' }
+    if (known !== null && known.replace(/^W\//, '') === headers.etag) return new Response(null, { status: 304, headers })
+    return new Response(JSON.stringify({ version, edits: rows.map((row) => ({ n: Number(row.n), at: Number(row.at), data: toBase64Url(new Uint8Array(row.data as ArrayBuffer)) })) }), { headers })
+  }
+
+  addEdit(body: Uint8Array): Response {
+    if (this.info('version') === null) return say(404, 'No such link.')
+    if (this.info('edit') !== '1') return say(403, 'This page is only to read.')
+    this.tables()
+    if (Number(this.ctx.storage.sql.exec('SELECT COUNT(*) AS total FROM edits').one().total) >= MAX_WAITING_EDITS) return say(429, 'Too many changes are waiting. Try again when the owner opens Karto.')
+    this.ctx.storage.sql.exec('INSERT INTO edits (at, data) VALUES (?, ?)', Date.now(), body)
+    return new Response(null, { status: 204 })
+  }
+
+  /** With the page come word on whether readers may change it, and the last of their edits that is in it now. */
+  write(token: string, file: string | null, body: Uint8Array, keep: string[] | null, edit: boolean, upto: number): Response {
     const name = file ?? BUNDLE
     return this.ctx.storage.transactionSync(() => {
       this.tables()
@@ -121,6 +154,9 @@ export class ShareObject extends DurableObject<Env> {
         const kept = new Set([BUNDLE, ...keep])
         for (const row of this.ctx.storage.sql.exec('SELECT DISTINCT file FROM parts').toArray()) if (!kept.has(String(row.file))) this.ctx.storage.sql.exec('DELETE FROM parts WHERE file = ?', String(row.file))
         this.setInfo('version', crypto.randomUUID())
+        this.setInfo('edit', edit ? '1' : '0')
+        if (edit) this.ctx.storage.sql.exec('DELETE FROM edits WHERE n <= ?', upto)
+        else this.ctx.storage.sql.exec('DELETE FROM edits')
       }
       return new Response(null, { status: 204 })
     })
@@ -134,6 +170,7 @@ export class ShareObject extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.tables()
       this.ctx.storage.sql.exec('DELETE FROM parts')
+      this.ctx.storage.sql.exec('DELETE FROM edits')
       this.ctx.storage.sql.exec('DELETE FROM info')
       this.setInfo('off', '1')
     })

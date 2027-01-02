@@ -37,4 +37,6 @@ export interface ShareBundle {
   pages: SharedPage[]
   bases: SharedBase[]
   files: Record<string, SharedFile>
+  /** The properties whoever has the link may change; not there when the link is only to read. */
+  editable?: string[]
 }

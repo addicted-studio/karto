@@ -1,17 +1,30 @@
 /** The page behind a link: fetched, opened with the key from the address, and given to the app's screens as if it were a folder. */
 import { parseWikiTarget } from '../domain/wiki-link'
 import type { FlowBridge, NoteLinkResult } from '../shared/ipc'
+import type { PropertyValue } from '../domain/properties'
 import type { ShareBundle } from '../share/bundle'
-import { dataPath } from '../share/protocol'
-import { bundleName, fileName, fromBase64Url, KEY_BYTES, openBytes } from '../share/seal'
+import { readEdit, withEdits, type EditsAnswer, type ShareEdit } from '../share/edits'
+import { dataPath, editsPath } from '../share/protocol'
+import { bundleName, editName, fileName, fromBase64Url, KEY_BYTES, openBytes, sealBytes } from '../share/seal'
 
 export type Problem = 'off' | 'key' | 'offline'
 
 /** One see-through dot, until a picture is here. */
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
+/** The page stands inside Karto, which then opens its links. */
+export const inKarto = window.parent !== window
+export const tellKarto = (said: { karto: 'ready' } | { karto: 'open'; url: string }): void => window.parent.postMessage(said, '*')
+
 export class SharedStore {
+  /** The page with the changes that wait on it. */
   bundle: ShareBundle | null = null
+  /** The page as its owner sent it last. */
+  private sent: ShareBundle | null = null
+  private waiting: ShareEdit[] = []
+  /** Changes made here that the server has not answered for yet. */
+  private leaving: ShareEdit[] = []
+  private editsTag: string | null = null
   private etag: string | null = null
   private readonly urls = new Map<string, Promise<string | null>>()
   private readonly ready = new Map<string, string>()
@@ -27,6 +40,71 @@ export class SharedStore {
 
   /** Reads the page, or reads it again: true when it is new. */
   async load(): Promise<boolean> {
+    const fresh = await this.loadPage()
+    if (!this.sent?.editable) {
+      this.waiting = []
+      this.editsTag = null
+      if (fresh) this.show()
+      return fresh
+    }
+    // The page may be sent again between the two answers: then the changes are in it already, and it is read anew.
+    let version = await this.loadEdits()
+    if (version !== null && this.etag !== `"${version}"`) {
+      await this.loadPage()
+      version = await this.loadEdits()
+    }
+    this.show()
+    return fresh
+  }
+
+  private show(): void {
+    this.bundle = this.sent ? withEdits(this.sent, [...this.waiting, ...this.leaving]) : null
+    this.changed()
+  }
+
+  /** Changes that wait for the owner's Mac. Answers the version of the page they belong to, null when nothing is new. */
+  private async loadEdits(): Promise<string | null> {
+    let response: Response
+    try {
+      response = await fetch(editsPath(this.id), { headers: this.editsTag ? { 'if-none-match': this.editsTag } : {}, cache: 'no-store' })
+    } catch {
+      return null
+    }
+    if (!response.ok) return null
+    const answer = (await response.json()) as EditsAnswer
+    const edits: ShareEdit[] = []
+    for (const sealed of answer.edits) {
+      const bytes = fromBase64Url(sealed.data)
+      const text = bytes ? await openBytes(this.key, editName(this.id), bytes).then((plain) => new TextDecoder().decode(plain), () => null) : null
+      const edit = text ? readEdit(text, this.sent?.editable ?? []) : null
+      if (edit) edits.push(edit)
+    }
+    this.editsTag = response.headers.get('etag')
+    this.waiting = edits
+    return answer.version
+  }
+
+  /** One property of one page, changed here: shown at once, and taken back when it does not get to the server. */
+  async change(path: string, key: string, value: PropertyValue): Promise<string | null> {
+    const has = this.page(path)
+    if (!has || !this.sent?.editable?.includes(key)) return 'This cannot be changed here'
+    const edit: ShareEdit = { v: 1, path, key, value, was: has.properties[key] ?? null }
+    this.leaving.push(edit)
+    this.show()
+    let problem: string | null = null
+    try {
+      const response = await fetch(editsPath(this.id), { method: 'POST', body: await sealBytes(this.key, editName(this.id), new TextEncoder().encode(JSON.stringify(edit))) })
+      if (!response.ok) problem = ((await response.json().catch(() => null)) as { error?: string } | null)?.error?.replace(/\.$/, '') ?? 'The change was not saved. Try again'
+    } catch {
+      problem = 'The change was not saved. Check your connection'
+    }
+    this.leaving = this.leaving.filter((item) => item !== edit)
+    if (!problem) this.waiting.push(edit)
+    this.show()
+    return problem
+  }
+
+  private async loadPage(): Promise<boolean> {
     let response: Response
     try {
       response = await fetch(dataPath(this.id), { headers: this.etag ? { 'if-none-match': this.etag } : {}, cache: 'no-store' })
@@ -44,8 +122,7 @@ export class SharedStore {
       throw 'key' satisfies Problem
     }
     this.etag = response.headers.get('etag')
-    this.bundle = bundle
-    this.changed()
+    this.sent = bundle
     return true
   }
 
@@ -124,8 +201,15 @@ export class SharedStore {
       resolveCanvasLink: async () => ({ relativePath: null }),
       openTrailTarget: async (target) => {
         const url = 'url' in target ? target.url : ''
-        if (/^(?:https?|mailto|tel):/i.test(url)) window.open(url, '_blank', 'noopener,noreferrer')
+        if (/^(?:https?|mailto|tel):/i.test(url)) {
+          if (inKarto) tellKarto({ karto: 'open', url })
+          else window.open(url, '_blank', 'noopener,noreferrer')
+        }
         return { ok: true, message: null }
+      },
+      setNoteProperty: async ({ relativePath, key, value }) => {
+        const message = await this.change(relativePath, key, value)
+        return { ok: message === null, code: message === null ? 'saved' : 'invalid', relativePath, text: null, revision: null, message } as Awaited<ReturnType<FlowBridge['setNoteProperty']>>
       },
       onVaultChanged: (listener) => this.subscribe(() => listener({ relativePaths: [] })),
     }

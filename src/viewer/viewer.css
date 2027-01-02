@@ -13,9 +13,12 @@ body { background: var(--bg); user-select: text; -webkit-user-select: text; }
 .shared-properties { margin: 18px 0 0; font-size: var(--size-text); }
 .shared-properties > div { display: flex; gap: 16px; padding: 4px 0; }
 .shared-properties dt { flex: 0 0 120px; color: var(--muted); overflow-wrap: anywhere; }
-.shared-properties dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.shared-properties dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .shared .base-card { cursor: pointer; }
 .shared .base-problems { display: none; }
+/* Inside Karto the page stands where the app's own pages do. */
+[data-in-karto] .shared { max-width: none; margin: 0; padding: 16px 8px 48px; }
+[data-in-karto] .shared:not(.shared-wide) { max-width: 768px; }
 
 @media (max-width: 700px) {
   .shared { padding: 24px 16px 72px; }

@@ -4,9 +4,10 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, ipcMain, safeStorage } from 'electron'
+import { app, BrowserWindow, ipcMain, safeStorage } from 'electron'
 import type { BaseNote } from '../domain/bases'
-import { newShare, publishShare, stopShare, type ShareRecord } from '../share/client'
+import type { PropertyValue } from '../domain/properties'
+import { editsWait, newShare, publishShare, stopShare, takeEdits, type ShareRecord } from '../share/client'
 import { collectShare } from '../share/collect'
 import { HOSTED_SHARE_SERVER, shareLink, type SharedLink, type ShareStatus } from '../shared/share'
 import { IPC } from '../shared/ipc'
@@ -15,6 +16,8 @@ import { readLocalSettings } from '../storage/settings'
 
 const CHANGE_DELAY_MS = 5_000
 const INTERVAL_MS = 5 * 60_000
+/** How often Karto looks for readers' changes. */
+const EDITS_MS = process.env.FLOW_E2E === '1' ? 2_000 : 60_000
 
 export interface ShareController {
   folderChanged(): void
@@ -22,7 +25,7 @@ export interface ShareController {
   moved(pairs: ReadonlyArray<readonly [string, string]>): void
 }
 
-export function registerShareIpc(settingsDirectory: string, everyFile: () => Promise<BaseNote[] | null>): ShareController {
+export function registerShareIpc(settingsDirectory: string, everyFile: () => Promise<BaseNote[] | null>, writeProperty: (path: string, key: string, value: PropertyValue) => Promise<boolean>): ShareController {
   const plain = process.env.FLOW_E2E === '1'
   const file = join(settingsDirectory, plain ? 'shares.e2e' : 'shares.bin')
   const canKeep = (): boolean => plain || safeStorage.isEncryptionAvailable()
@@ -60,11 +63,16 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
     return next
   }
 
+  /** Readers' changes go into the notes. Answers the last one that did, for the server to let go of. */
+  const take = async (record: ShareRecord, all: readonly BaseNote[]): Promise<number> => (
+    takeEdits(record, all, async (path, key, value) => vaultRoot() === record.vault && await writeProperty(path, key, value))
+  )
   const send = async (id: string, all: readonly BaseNote[]): Promise<void> => {
     const record = read().find((item) => item.id === id)
     if (!record || record.stopping) return
     try {
-      const sent = await publishShare(record, all)
+      const upto = await take(record, all)
+      const sent = await publishShare(record, upto > 0 ? await everyFile() ?? all : all, upto)
       if (sent !== record.sent || record.problem) update(id, { sent, problem: null })
     } catch (error) {
       update(id, { problem: words(error) })
@@ -73,6 +81,11 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
   const stop = async (id: string): Promise<void> => {
     const record = read().find((item) => item.id === id)
     if (!record) return
+    if (record.sent?.edit && record.vault === vaultRoot()) {
+      // What readers changed before the link goes is not lost with it.
+      const all = await everyFile()
+      if (all) await take(record, all).catch(() => 0)
+    }
     update(id, { stopping: true })
     try {
       await stopShare(record)
@@ -83,17 +96,17 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
   }
 
   const status = async (path: string, message: string | null = null): Promise<ShareStatus> => {
-    const status: ShareStatus = { offered: onlineOffered(settingsDirectory), link: null, pages: 0, skipped: 0, sentAt: null, stopping: false, message }
+    const status: ShareStatus = { offered: onlineOffered(settingsDirectory), link: null, edit: false, canEdit: false, pages: 0, skipped: 0, sentAt: null, stopping: false, message }
     if (!status.offered) return status
     try {
       if (!canKeep()) return { ...status, message: 'This Mac cannot keep the link’s key safely' }
       const record = find(path)
-      if (record?.sent) return { ...status, link: shareLink(record.server, record.id, record.key), pages: record.sent.pages, skipped: record.sent.skipped, sentAt: record.sent.at, stopping: record.stopping, message: message ?? record.problem }
+      if (record?.sent) return { ...status, link: shareLink(record.server, record.id, record.key), edit: record.edit === true, canEdit: record.sent.editable !== false, pages: record.sent.pages, skipped: record.sent.skipped, sentAt: record.sent.at, stopping: record.stopping, message: message ?? record.problem }
       const vault = vaultRoot()
       const all = vault ? await everyFile() : null
       if (!vault || !all) return { ...status, message: 'Open a folder first' }
-      const { bundle, skipped } = collectShare(vault, path, all, (found) => found.absolute)
-      return { ...status, pages: bundle.pages.length, skipped }
+      const { bundle, skipped, editable } = collectShare(vault, path, all, (found) => found.absolute)
+      return { ...status, canEdit: editable.length > 0, pages: bundle.pages.length, skipped }
     } catch (error) {
       return { ...status, message: message ?? words(error) }
     }
@@ -125,6 +138,24 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
     try {
       const record = find(path)
       if (record) await stop(record.id)
+    } catch (error) {
+      return status(path, words(error))
+    }
+    changed()
+    return status(path)
+  }))
+
+  ipcMain.handle(IPC.shareSetEdit, (_event, input: unknown, on: unknown) => queued(async () => {
+    const path = String(input)
+    try {
+      const all = await everyFile()
+      const record = find(path)
+      if (!record || record.stopping || !all) return await status(path)
+      // Changes already made are taken before the door closes.
+      const upto = await take(record, all)
+      const next = { ...record, edit: on === true }
+      const sent = await publishShare(next, upto > 0 ? await everyFile() ?? all : all, upto)
+      update(record.id, { edit: next.edit, sent, problem: null })
     } catch (error) {
       return status(path, words(error))
     }
@@ -173,6 +204,25 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
   }
   setTimeout(() => void round(), 10_000)
   setInterval(() => void round(), INTERVAL_MS)
+  let looking = false
+  const look = async (): Promise<void> => {
+    if (looking) return
+    looking = true
+    try {
+      const vault = vaultRoot()
+      for (const record of read()) {
+        if (!record.sent?.edit || record.stopping || record.vault !== vault || !(await editsWait(record))) continue
+        await round()
+        break
+      }
+    } catch {
+      // The list cannot be read: round() says so.
+    } finally {
+      looking = false
+    }
+  }
+  setInterval(() => void look(), EDITS_MS)
+  app.on('browser-window-focus', () => void look())
 
   return {
     folderChanged,

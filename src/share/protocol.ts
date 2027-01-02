@@ -12,5 +12,10 @@ export const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 export const MAX_SHARED_PAGES = 500
 export const MAX_SHARED_FILES = 1000
 
+/** One change through a link, sealed, and how many may wait for the Mac that shares the page. */
+export const MAX_EDIT_BYTES = 8 * 1024
+export const MAX_WAITING_EDITS = 500
+
 export const SHARE_PREFIX = '/s'
 export const dataPath = (id: string, file?: string): string => `${SHARE_PREFIX}/data/${id}${file ? `/${file}` : ''}`
+export const editsPath = (id: string): string => `${dataPath(id)}/edits`

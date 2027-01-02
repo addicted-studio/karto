@@ -981,6 +981,8 @@ export function App() {
         onOpen={(entry) => void openEntry(entry)}
         onTask={(taskId) => void show({ kind: 'task', taskId, boardId: null, origin: 'file' })}
         onHelper={(helperId) => void show({ kind: 'helper', helperId })}
+        onShared={(page) => void show({ kind: 'shared', id: page.id, title: page.title })}
+        onSharedRemoved={(id) => { if (selection.kind === 'shared' && selection.id === id) void show({ kind: 'home' }) }}
       />
       {moved ? (
         <div className="moved-note" role="status" data-testid="moved-note">

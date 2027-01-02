@@ -1,6 +1,6 @@
 /** A link end to end against the Worker, run locally by wrangler: sent, read with the key, sent again, turned off. */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { baseNotes } from '../src/domain/base-notes'
 import type { BaseNote } from '../src/domain/bases'
 import type { ShareBundle } from '../src/share/bundle'
-import { newShare, publishShare, stopShare, type ShareRecord } from '../src/share/client'
-import { dataPath } from '../src/share/protocol'
-import { bundleName, fileName, fromBase64Url, openBytes } from '../src/share/seal'
+import { editsWait, newShare, publishShare, stopShare, takeEdits, type ShareRecord } from '../src/share/client'
+import type { EditsAnswer } from '../src/share/edits'
+import { setNoteProperty, type PropertyValue } from '../src/domain/properties'
+import { dataPath, editsPath } from '../src/share/protocol'
+import { bundleName, editName, fileName, fromBase64Url, openBytes, sealBytes } from '../src/share/seal'
 
 const base = mkdtempSync(join(tmpdir(), 'karto-share-cf-'))
 const vault = join(base, 'vault')
@@ -96,6 +98,65 @@ describe('the share server', () => {
     await stopShare(record)
     expect((await get(record)).status).toBe(404)
     await expect(publishShare({ ...record, sent: null }, files())).rejects.toThrow('turned off')
+    await stopShare(record)
+  })
+
+  it('takes readers’ changes only where the owner lets them, and lets go of them once they are in the page', async () => {
+    writeFileSync(join(vault, 'Plan', 'Inside.md'), '---\nstatus: idea\n---\nInside')
+    writeFileSync(join(vault, 'Plan', 'Other.md'), '---\nstatus: idea\n---\nOther')
+    const record = newShare(vault, 'Plan.md', url)
+    const read = (): BaseNote[] => baseNotes(vault, []).map((note) => ({ ...note, properties: note.path.startsWith('Plan/') ? { status: /status: (.*)/.exec(readFileSync(join(vault, note.path), 'utf8'))?.[1] } : {} }))
+    const write = async (path: string, key: string, value: PropertyValue): Promise<boolean> => {
+      const edited = setNoteProperty(readFileSync(join(vault, path), 'utf8'), key, value)
+      writeFileSync(join(vault, path), edited.text)
+      return edited.ok
+    }
+    const status = (name: string): string | undefined => /status: (.*)/.exec(readFileSync(join(vault, 'Plan', `${name}.md`), 'utf8'))?.[1]
+    const post = async (edit: object, key = record.key): Promise<number> => (await fetch(`${url}${editsPath(record.id)}`, { method: 'POST', body: await sealBytes(fromBase64Url(key)!, editName(record.id), new TextEncoder().encode(JSON.stringify(edit))) })).status
+    const waiting = async (): Promise<number> => ((await (await fetch(`${url}${editsPath(record.id)}`)).json()) as EditsAnswer).edits.length
+
+    record.sent = await publishShare(record, read())
+    expect((await open(record, await get(record))).editable).toBeUndefined()
+    expect(await post({ path: 'Plan/Inside.md', key: 'status', value: 'done', was: 'idea' })).toBe(403)
+
+    record.edit = true
+    record.sent = await publishShare(record, read())
+    expect((await open(record, await get(record))).editable).toEqual(['status'])
+    expect(await editsWait(record)).toBe(false)
+    expect(await post({ path: 'Plan/Inside.md', key: 'status', value: 'draft', was: 'idea' })).toBe(204)
+    expect(await post({ path: 'Plan/Inside.md', key: 'status', value: 'done', was: 'draft' })).toBe(204)
+    // A property that is not offered, a page outside, a long text and another key change nothing.
+    await post({ path: 'Plan/Inside.md', key: 'title', value: 'x', was: null })
+    await post({ path: '../secret.md', key: 'status', value: 'x', was: null })
+    await post({ path: 'Plan/Inside.md', key: 'status', value: 'x'.repeat(300), was: null })
+    await post({ path: 'Plan/Inside.md', key: 'status', value: 'forged', was: 'done' }, newShare(vault, '', url).key)
+    expect((await fetch(`${url}${editsPath(record.id)}`, { method: 'POST', body: new Uint8Array(9000) })).status).toBe(413)
+    expect(await editsWait(record)).toBe(true)
+
+    // The owner changes the other note after the reader did: the owner's stays.
+    await post({ path: 'Plan/Other.md', key: 'status', value: 'done', was: 'idea' })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    await write('Plan/Other.md', 'status', 'mine')
+
+    // A note that cannot be written keeps its edit on the server.
+    expect(await takeEdits(record, read(), async () => false)).toBe(0)
+    const upto = await takeEdits(record, read(), write)
+    expect([status('Inside'), status('Other')]).toEqual(['done', 'mine'])
+    await post({ path: 'Plan/Other.md', key: 'status', value: 'later', was: 'mine' })
+    record.sent = await publishShare(record, read(), upto)
+    expect(await waiting()).toBe(1)
+    record.sent = await publishShare(record, read(), await takeEdits(record, read(), write))
+    expect(status('Other')).toBe('later')
+    expect(await waiting()).toBe(0)
+    // The numbers go on after the list was emptied.
+    await post({ path: 'Plan/Other.md', key: 'status', value: 'last', was: 'later' })
+    record.sent = await publishShare(record, read(), upto)
+    expect(await waiting()).toBe(1)
+
+    record.edit = false
+    record.sent = await publishShare(record, read())
+    expect(await waiting()).toBe(0)
+    expect(await post({ path: 'Plan/Other.md', key: 'status', value: 'x', was: null })).toBe(403)
     await stopShare(record)
   })
 

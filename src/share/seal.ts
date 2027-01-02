@@ -28,6 +28,8 @@ export function randomText(bytes: number): string {
 export const bundleName = (share: string): string => `karto-share:1:${share}:bundle`
 export const fileName = (share: string, file: string): string => `karto-share:1:${share}:file:${file}`
 
+export const editName = (share: string): string => `karto-share:1:${share}:edit`
+
 async function keyOf(raw: Uint8Array<ArrayBuffer>, use: 'encrypt' | 'decrypt') {
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, [use])
 }
