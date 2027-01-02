@@ -11,7 +11,7 @@ import { dataPath } from '../share/protocol'
 import { bundleName, fromBase64Url, openBytes } from '../share/seal'
 import { HOSTED_SHARE_ADDRESS, HOSTED_SHARE_SERVER, readShareLink, shareLink, type PinnedPages, type PinResult } from '../shared/share'
 import { IPC } from '../shared/ipc'
-import { onlineOffered } from '../storage/online'
+import { shareOffered } from '../storage/online'
 
 interface Pin {
   id: string
@@ -40,7 +40,7 @@ export function registerPinnedIpc(settingsDirectory: string): void {
   }
   const shown = (pin: Pin) => ({ id: pin.id, title: pin.title, link: shareLink(pin.server, pin.id, pin.key) })
   const list = (): PinnedPages => {
-    const offered = onlineOffered(settingsDirectory)
+    const offered = shareOffered(settingsDirectory)
     try {
       return { offered, pages: read().map(shown) }
     } catch (error) {

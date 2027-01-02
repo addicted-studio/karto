@@ -1,4 +1,4 @@
-export const FLOW_VERSION = '0.4.4'
+export const FLOW_VERSION = '0.4.5'
 export const FLOW_CLIENT_NAME = 'karto'
 export const FLOW_CLIENT_TITLE = 'Karto'
 

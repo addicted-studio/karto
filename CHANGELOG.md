@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.5 — 2027-01-02
 
+- **Share is there for everyone.** Before, it showed only where sync or Claude on the web was set up.
 - **Change a shared page together.** In Share, let the people with the link change statuses, dates and other properties. They move a card on the board or tick a box in the browser, and your notes follow. Changes made while your Karto is closed wait for you. The text stays read only.
 - **Shared with me.** Add a page from its link, and it stays in the sidebar.
 

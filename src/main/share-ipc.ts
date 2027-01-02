@@ -11,7 +11,7 @@ import { editsWait, newShare, publishShare, stopShare, takeEdits, type ShareReco
 import { collectShare } from '../share/collect'
 import { HOSTED_SHARE_SERVER, shareLink, type SharedLink, type ShareStatus } from '../shared/share'
 import { IPC } from '../shared/ipc'
-import { onlineOffered } from '../storage/online'
+import { shareOffered } from '../storage/online'
 import { readLocalSettings } from '../storage/settings'
 
 const CHANGE_DELAY_MS = 5_000
@@ -96,7 +96,7 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
   }
 
   const status = async (path: string, message: string | null = null): Promise<ShareStatus> => {
-    const status: ShareStatus = { offered: onlineOffered(settingsDirectory), link: null, edit: false, canEdit: false, pages: 0, skipped: 0, sentAt: null, stopping: false, message }
+    const status: ShareStatus = { offered: shareOffered(settingsDirectory), link: null, edit: false, canEdit: false, pages: 0, skipped: 0, sentAt: null, stopping: false, message }
     if (!status.offered) return status
     try {
       if (!canKeep()) return { ...status, message: 'This Mac cannot keep the link’s key safely' }
@@ -115,7 +115,7 @@ export function registerShareIpc(settingsDirectory: string, everyFile: () => Pro
   ipcMain.handle(IPC.shareStatus, (_event, path: unknown) => status(String(path)))
   ipcMain.handle(IPC.shareCreate, (_event, input: unknown) => queued(async () => {
     const path = String(input)
-    if (!onlineOffered(settingsDirectory) || !canKeep()) return status(path)
+    if (!shareOffered(settingsDirectory) || !canKeep()) return status(path)
     let record: ShareRecord | null = null
     try {
       const vault = vaultRoot()
